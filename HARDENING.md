@@ -54,10 +54,11 @@ bash scripts/collect_and_delete.sh <run id> <path to results_private.pem>
 |---|---|
 | `build-android` and `build-ios` use Node 22 (was 20), PR #1 | Expo SDK 58 / React Native 0.88 need Node ^22.13, and Node 20 is end of life |
 | `build-ios` Xcode pick: tried newest below 26.3 (PR #2), then Xcode 16 (PR #3). Now Xcode 26.0 by default, with the `IOS_XCODE` repo variable to override | Xcode 26.3 (run 4) stops on a Swift data-race error in `expo-modules-jsi` 58.0.23 (`JavaScriptObject.swift:946`). Xcode 26.2 (run 5) also failed. Xcode 16.4 (run 7) has Swift tools 6.1, where Expo needs 6.2 |
+| `build-ios` runs on GitHub's `xcode-27` runner image (macOS 27, Apple Silicon) with Xcode 27 by default (`IOS_XCODE` still overrides) | Run 8 (burnpage, also Expo SDK 58) failed on Xcode 26.0.1 with the same `expo-modules-jsi` data-race error, so every Xcode 26 fails. EAS builds these apps with Xcode 27 |
 | Encrypted build logs are kept for a day | When `build-ios` failed, `cleanup` deleted the only log within seconds |
 
 Notes for the next app or person:
-- Check the app's Expo SDK before a run. SDK 58 needs Node 22, and it builds on EAS with the iOS 27.1 SDK (Xcode 27). If Xcode 26.0 also fails, the next step is GitHub's `xcode-27` runner image (`runs-on: xcode-27`, macOS 27, Apple Silicon, generally available since Oct 2026) for `build-ios` only. Older Expo apps such as burnpage may then need their own choice.
+- Check the app's Expo SDK before a run. SDK 58 needs Node 22, and it builds on EAS with the iOS 27.1 SDK (Xcode 27). `build-ios` therefore runs on `xcode-27` (generally available since Oct 2026). The `ios` tester job stays on `macos-15`, because a Simulator build runs there fine.
 - To read a failed build, download `build-log-ios` (`gh api repos/<repo>/actions/runs/<id>/artifacts`, then `.../artifacts/<artifact id>/zip`) and decrypt it like the results (`scripts/collect.sh` method).
 - The workflow is at GitHub's limit of 25 `workflow_dispatch` inputs, so new settings go in repo variables (like `IOS_XCODE`), not inputs.
 - The public job logs show only step names, the selected Xcode and timings. Everything from the build stays encrypted.
