@@ -602,12 +602,12 @@ jobs:
     permissions:
       actions: write
     steps:
-      - name: Delete app builds and build logs from this run
+      - name: Delete app builds from this run (encrypted build logs stay 1 day for debugging)
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN: ${{ github.run_id }}
         run: |
-          for id in $(gh api "repos/$REPO/actions/runs/$RUN/artifacts?per_page=100" -q '.artifacts[] | select(.name | test("^(app-|build-log-)")) | .id'); do
+          for id in $(gh api "repos/$REPO/actions/runs/$RUN/artifacts?per_page=100" -q '.artifacts[] | select(.name | test("^app-")) | .id'); do
             gh api -X DELETE "repos/$REPO/actions/artifacts/$id" >/dev/null && echo "deleted artifact $id"
           done
