@@ -210,7 +210,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.ios != '[]'
     environment: testers   # secrets live here; only the main branch may use it
-    runs-on: macos-15
+    runs-on: xcode-27   # Expo SDK 58: every Xcode 26 (26.0-26.3) hits the expo-modules-jsi data-race error, 16.x is too old; EAS uses Xcode 27
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -236,8 +236,8 @@ jobs:
         with: { distribution: temurin, java-version: "17" }
       - name: Xcode for the build
         # Xcode 16 is too old for Expo SDK 58 (needs Swift tools 6.2) and Xcode 26.2/26.3 reject its expo-modules-jsi (Swift data-race error in
-        # JavaScriptObject.swift), so the default is the oldest Xcode 26. Override with the IOS_XCODE repo variable.
-        env: { WANT: "${{ vars.IOS_XCODE || '26.0' }}" }
+        # JavaScriptObject.swift), so the job runs on the xcode-27 image with Xcode 27 by default. Override with the IOS_XCODE repo variable.
+        env: { WANT: "${{ vars.IOS_XCODE || '27' }}" }
         run: |
           [[ "$WANT" =~ ^[0-9.]+$ ]] || { echo "::error::IOS_XCODE must be a version like 26.0"; exit 1; }
           X=$(ls -d /Applications/Xcode_${WANT}*.app 2>/dev/null | sort -V | head -1)
