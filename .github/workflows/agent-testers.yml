@@ -235,10 +235,10 @@ jobs:
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4   # Kotlin Multiplatform builds call Gradle from Xcode
         with: { distribution: temurin, java-version: "17" }
       - name: Xcode for the build
-        # Newest Xcode below 26.3: Xcode 26.3's Swift rejects Expo SDK 58's expo-modules-jsi
-        # (data-race error in JavaScriptObject.swift). Falls back to the newest if none is older.
+        # Newest Xcode 16: Xcode 26.3 (and likely 26.2) Swift rejects Expo SDK 58's expo-modules-jsi
+        # (data-race error in JavaScriptObject.swift). Falls back to the newest if there is no Xcode 16.
         run: |
-          X=$(ls -d /Applications/Xcode_*.app | grep -vE 'Xcode_26\.([3-9]|[1-9][0-9])|Xcode_(2[7-9]|[3-9][0-9])' | sort -V | tail -1)
+          X=$(ls -d /Applications/Xcode_*.app | grep -E 'Xcode_16\.' | sort -V | tail -1)
           [ -n "$X" ] || X=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
           echo "Using $X"; sudo xcode-select -s "$X"
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
