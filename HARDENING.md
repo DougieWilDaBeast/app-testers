@@ -47,3 +47,17 @@ Approve it in the Actions tab, then after it finishes:
 ```
 bash scripts/collect_and_delete.sh <run id> <path to results_private.pem>
 ```
+
+## Changes after the copy (16 Dec 2026)
+
+| PR | Change | Why |
+|---|---|---|
+| #1 | `build-android` and `build-ios` use Node 22 (was 20) | Expo SDK 58 / React Native 0.88 need Node ^22.13, and Node 20 is end of life |
+| #2, #3 | Tried picking an older Xcode on `macos-15` (26.2, then 16.4) | Both failed for Expo SDK 58: 26.2/26.3 stop on a Swift data-race error in `expo-modules-jsi`, and 16.4 has Swift tools 6.1 where 6.2 is needed |
+| this | `build-ios` runs on GitHub's `xcode-27` runner image (macOS 27, Apple Silicon, generally available since Oct 2026) and selects the newest Xcode | EAS builds the same app with the iOS 27.1 SDK (Xcode 27). The `ios` tester job stays on `macos-15` |
+
+Notes for the next app or person:
+- Check the app's Expo SDK before a run. SDK 58 needs Node 22 and Xcode 27. If an older Expo app (such as burnpage) does not build on Xcode 27, this needs a per-app choice of runner.
+- When `build-ios` fails, no tester job runs and `cleanup` deletes the encrypted build log within seconds. To read it, download `build-log-ios` while the run is still going (`gh api repos/<repo>/actions/runs/<id>/artifacts`, then `.../artifacts/<artifact id>/zip`), and decrypt it like the results (`scripts/collect.sh` method).
+- The workflow is at GitHub's limit of 25 `workflow_dispatch` inputs, so a new setting cannot be added as an input.
+- The public job logs show only step names, the selected Xcode path and timings. Everything from the build stays encrypted.
