@@ -90,6 +90,15 @@
     "device": {"name": "Pixel 8, Android 15", "profile": "pixel_8", "android_api": 35, "font_scale": 1.0, "theme": "dark"}
   },
   {
+    "id": "helga",
+    "platform": "android",
+    "profile": "Retired bookkeeper, 71, reads only German, needs the largest font size (200%) and reads every word.",
+    "goal": "Write a note in German, keep it, then burn it, without help and without zooming.",
+    "locale": "de-DE",
+    "geo": [48.1351, 11.582],
+    "device": {"name": "Pixel 7, Android 14, 200% font, German", "profile": "pixel_7", "android_api": 34, "font_scale": 2.0, "theme": "light"}
+  },
+  {
     "id": "clara",
     "platform": "ios",
     "profile": "Designer, 34, notices every misaligned pixel, refuses location access.",
