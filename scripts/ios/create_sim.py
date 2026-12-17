@@ -1,7 +1,8 @@
 """Creates the wanted simulator and prints UDID=... and DEVICE=... (for $GITHUB_ENV).
 Usage: python3 scripts/ios/create_sim.py "<model>" <iOS major>
 Falls back to the closest model of the same family / newest runtime, and says so."""
-import json, subprocess, sys
+import json, os, plistlib, subprocess, sys
+from pathlib import Path
 
 
 def simctl(*a):
@@ -19,5 +20,13 @@ types = {t["name"]: t for t in rt.get("supportedDeviceTypes") or d["devicetypes"
 model = wanted if wanted in types else [n for n in types if n.startswith("iPad" if wanted.startswith("iPad") else "iPhone")][-1]
 if model != wanted:
     print(f"{wanted} not available for iOS {rt['version']}: using {model}", file=sys.stderr)
+# Points-to-pixels scale of the device (2 on iPads and most iPhones, 3 on Pro iPhones):
+# screen.py needs it to turn a screenshot into screen points, which axe taps in.
+try:
+    prof = Path(types[model]["bundlePath"]) / "Contents/Resources/profile.plist"
+    scale = int(plistlib.loads(prof.read_bytes())["mainScreenScale"])
+    (Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "screen_scale").write_text(str(scale))
+except Exception as e:  # screen.py falls back to guessing from the app's frame
+    print(f"Could not read the screen scale of {model}: {e}", file=sys.stderr)
 print("UDID=" + simctl("create", "Tester", types[model]["identifier"], rt["identifier"]).strip())
 print(f"DEVICE={model}, iOS {rt['version']}")

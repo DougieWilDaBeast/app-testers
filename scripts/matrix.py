@@ -55,7 +55,11 @@ for pid in wanted:
     elif platform == "ios":
         row.update({"simulator": d.get("simulator", "iPhone 16"), "ios": str(d.get("ios", "18")),
                     "text_size": d.get("text_size", "large"),
-                    "reduce_motion": "true" if d.get("reduce_motion") else "false"})
+                    "reduce_motion": "true" if d.get("reduce_motion") else "false",
+                    # iOS 27 simulators come with Xcode 27 (the build's image); macos-15 has the iOS 18 ones
+                    "runner": d.get("runner") or ("xcode-27" if int(d.get("ios", 18)) >= 27 else "macos-15")})
+        if row["runner"] not in ("macos-15", "xcode-27"):
+            raise SystemExit(f"Unknown runner for {pid}: {row['runner']!r}. Use macos-15 or xcode-27.")
     else:
         row.update({"profile": d.get("profile", "pixel_6"), "api": d.get("android_api", 34),
                     "font_scale": str(d.get("font_scale", 1.0)), "device": d.get("name", "Pixel 6, Android 14"),

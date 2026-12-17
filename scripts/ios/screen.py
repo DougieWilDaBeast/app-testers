@@ -44,10 +44,19 @@ except json.JSONDecodeError:
 els = []
 walk(tree, els)
 img = color_filter.apply(Image.open(raw).convert("RGB"))
-memo = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "width_points"
+tmp = Path(os.environ.get("RUNNER_TEMP", "/tmp"))
+memo = tmp / "width_points"
 root = tree[0] if isinstance(tree, list) and tree else tree
-wpt = int((root.get("frame") or {}).get("width", 0)) if isinstance(root, dict) else 0
-if wpt >= 300 and img.size[0] % wpt == 0:
+rf = (root.get("frame") or {}) if isinstance(root, dict) else {}
+wpt = int(rf.get("width", 0))
+try:
+    known = int((tmp / "screen_scale").read_text())   # written by create_sim.py from the device profile
+except (OSError, ValueError):
+    known = 0
+if known:
+    wpt = round(img.size[0] / known)
+    memo.write_text(str(wpt))
+elif wpt >= 300 and img.size[0] % wpt == 0:
     memo.write_text(str(wpt))           # app in front: trust its frame
 elif memo.exists():
     wpt = int(memo.read_text())         # system alert / home screen: reuse
@@ -55,14 +64,21 @@ else:
     wpt = img.size[0] // 3
 scale = img.size[0] / wpt
 hpt = img.size[1] / scale
-img.resize((round(img.size[0] / scale), round(hpt))).save(out / f"{nn}.png")
-raw.unlink()
+# An iPhone-only app on an iPad runs in a phone-sized window in the middle of the
+# screen, and its elements come in that window's own points: move them to screen points.
+ox = oy = 0.0
+fw, fh = float(rf.get("width") or 0), float(rf.get("height") or 0)
+if fw and fh and fw < wpt - 2 and fh < hpt - 2 and not rf.get("x") and not rf.get("y"):
+    ox, oy = (wpt - fw) / 2, (hpt - fh) / 2
 print(f"screenshot: {out}/{nn}.png ({wpt}x{round(hpt)} points; positions on the image = positions to tap)")
+if ox or oy:
+    print(f"The app runs in a phone-sized window ({round(fw)}x{round(fh)}) in the middle of the screen: "
+          "the centres below are already moved to screen positions.")
 seen = set()
 for kind, label, value, f in els:
     if kind in ("Application", "Window", "ScrollBar") or f.get("width", 0) <= 0:
         continue
-    cx, cy = round(f["x"] + f["width"] / 2), round(f["y"] + f["height"] / 2)
+    cx, cy = round(ox + f["x"] + f["width"] / 2), round(oy + f["y"] + f["height"] / 2)
     if not (0 <= cx <= wpt and 0 <= cy <= hpt) or (label, value, cx, cy) in seen:
         continue
     seen.add((label, value, cx, cy))

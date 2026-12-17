@@ -18,6 +18,9 @@ iOS
 - `bash scripts/ios/gesture.sh tap X Y | scroll down | back | dismiss-sheet | enter | relaunch`
 - Type: `python3 scripts/ios/type.py "text"` (tap the field first). It pastes: if iOS asks to
   paste from "CoreSimulatorBridge", tap Allow Paste. That alert comes from the tool, not the app.
+- Payments and free trials can't be finished in the Simulator: a buy or "start trial" button
+  opens an Apple Account sign-in that no tester can complete. Don't start them; close the
+  sheet ("Not now", "Cancel", or `dismiss-sheet`) and say in the report that buying was not tested.
 Web (the site in the phone's browser)
 - See the screen: `python3 scripts/web/screen.py results/<persona> <NN>` (positions in CSS pixels).
   It also prints the address, how far the page is scrolled and what went wrong since the last one.
@@ -30,6 +33,8 @@ Web (the site in the phone's browser)
 
 ## Rules
 - Take a screenshot after EVERY action and look at it before the next one. Number them in order.
+- Run each command on its own, exactly as written above: no `;`, `&&`, `|`, `echo` or `cd`.
+  Joined commands are blocked and cost you a turn.
 - Never clear app data or reinstall. Never use a real e-mail: use the test address pattern
   given in your persona (`email`), or `success+<persona>@simulator.amazonses.com`.
 - A blocked step is a finding, not the end of the test. Write it down, then try what a

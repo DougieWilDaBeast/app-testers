@@ -94,6 +94,11 @@ permissions:
   actions: read
   issues: read   # bug_report: read the issue to reproduce
 
+# Tool versions are pinned, so a new release can't break the testers (AXe 2.3.0 did on iOS)
+# or run beside the API key unseen. Raise them on purpose, then run the demo once.
+env:
+  CLAUDE_CODE_VERSION: "2.1.351"   # npm @anthropic-ai/claude-code, the version runs 9 and 10 used
+
 jobs:
   plan:
     runs-on: ubuntu-latest
@@ -293,7 +298,7 @@ jobs:
       - name: Decrypt APK
         env: { ARTIFACT_PASSPHRASE: "${{ secrets.ARTIFACT_PASSPHRASE }}" }
         run: openssl enc -d -aes-256-cbc -pbkdf2 -in app.apk.enc -out app.apk -pass env:ARTIFACT_PASSPHRASE
-      - run: pip install -q pillow && npm install -g --silent @anthropic-ai/claude-code
+      - run: pip install -q pillow && npm install -g --silent "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
 
       # The emulator resolves DNS through the host (-dns-server 127.0.0.1):
       # dnsmasq answers 0.0.0.0 for blocked hosts, iptables drops their real IPs.
@@ -416,7 +421,9 @@ jobs:
   ios:
     needs: [plan, build-ios]
     environment: testers   # secrets live here; only the main branch may use it
-    runs-on: macos-15
+    # The persona's iOS version picks the Mac: iOS 27 personas on the xcode-27 image (same as
+    # the build), the others on macos-15, which has the iOS 18 simulators (see the matrix script).
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     strategy:
       fail-fast: false
@@ -433,8 +440,18 @@ jobs:
         run: |
           openssl enc -d -aes-256-cbc -pbkdf2 -in app-ios.tgz.enc -out app-ios.tgz -pass env:ARTIFACT_PASSPHRASE
           mkdir -p app && tar xzf app-ios.tgz -C app
-      - name: Latest Xcode
-        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+      - name: Xcode (pinned)
+        # macos-15: Xcode 16.4, which has the iOS 18 simulators. xcode-27: the build's Xcode.
+        # Override with the IOS_SIM_XCODE / IOS_XCODE repo variables.
+        env: { WANT: "${{ matrix.runner == 'xcode-27' && (vars.IOS_XCODE || '27') || (vars.IOS_SIM_XCODE || '16.4') }}" }
+        run: |
+          [[ "$WANT" =~ ^[0-9.]+$ ]] || { echo "::error::Xcode version must look like 16.4"; exit 1; }
+          X=$(ls -d /Applications/Xcode_${WANT}*.app 2>/dev/null | sort -V | head -1)
+          if [ -z "$X" ]; then
+            X=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+            echo "::warning::Xcode $WANT is not on this image ($(ls /Applications | grep -o 'Xcode_[0-9.]*' | tr '\n' ' ')): using $X"
+          fi
+          sudo xcode-select -s "$X"; xcodebuild -version
       - name: Tools (AXe, Pillow, Claude Code)
         run: |
           # AXe pinned to v2.2.0 by checksum (same archive and SHA-256 as its Homebrew formula).
@@ -448,7 +465,8 @@ jobs:
           echo "$RUNNER_TEMP/axe" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/axe/axe" --version
           python3 -m pip install -q --break-system-packages pillow
-          npm install -g --silent @anthropic-ai/claude-code
+          npm install -g --silent "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
+          echo "Versions (${{ matrix.persona }}): $(sw_vers -productVersion | sed 's/^/macOS /'), $(xcodebuild -version | head -1), AXe $("$RUNNER_TEMP/axe/axe" --version 2>&1 | tail -1), Claude Code $(claude --version)" | tee -a "$GITHUB_STEP_SUMMARY"
 
       # The simulator uses the Mac's network: /etc/hosts + pf block the hosts.
       - name: Block analytics and ad hosts
@@ -549,7 +567,7 @@ jobs:
         run: |
           python3 -m pip install -q playwright==1.58.0 pillow
           python3 -m playwright install --with-deps webkit chromium > /dev/null
-          npm install -g --silent @anthropic-ai/claude-code
+          npm install -g --silent "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
 
       # The browser also blocks these hosts itself (scripts/web/browser.py), but its routes miss the
       # target of a redirect: /etc/hosts and the firewall close that gap, like on the other runners.
