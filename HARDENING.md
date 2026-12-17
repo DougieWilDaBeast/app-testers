@@ -70,3 +70,22 @@ Notes for the next app or person:
 - To read a failed build, download `build-log-ios` (`gh api repos/<repo>/actions/runs/<id>/artifacts`, then `.../artifacts/<artifact id>/zip`) and decrypt it like the results (`scripts/collect.sh` method).
 - The workflow is at GitHub's limit of 25 `workflow_dispatch` inputs, so new settings go in repo variables (like `IOS_XCODE`), not inputs.
 - The public job logs show only step names, the selected Xcode and timings. Everything from the build stays encrypted.
+
+## Godot games (17 Dec 2026, The Proving Ground)
+
+`framework=godot` builds a debug APK of a Godot 4 project for the x86_64 emulator
+(`scripts/build/godot_android.sh`). It needs nothing from the game's repo but `project.godot`: it adds
+its own throwaway export preset, signs with a debug key made in the job, and downloads Godot and its
+Android template from Godot's releases, checked against pinned SHA-512s (kept between runs in the
+`~/.godot-ci` cache). Android only; iPhone for Godot is not set up.
+
+```
+gh workflow run agent-testers.yml -f app=provingground -f app_dir=. -f framework=godot \
+  -f app_id=com.testers.godotgame -f android_personas=anna -f ios_personas=none
+```
+
+Pass `framework=godot` by name (not `auto`): the emulator then uses `-gpu swangle_indirect`, because
+Godot's canvas shaders need more uniforms than plain SwiftShader gives. Godot draws the whole game as
+one picture, so the agents work from screenshots only: no element list, no replayable paths, and the
+phone's text size doesn't change Godot's text. Secrets: `APP_REPO_PROVINGGROUND` =
+`douglas-brothers-projects/the-proving-grounds`, and `SOURCE_REPO_TOKEN` must be able to read it.
