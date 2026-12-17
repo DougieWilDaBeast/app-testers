@@ -539,6 +539,15 @@ jobs:
       - name: Restore the workflow's own scripts
         if: always()
         run: git checkout -- scripts results_public.pem
+      # Crash reports from this job (the agent can see that one exists but can't read it): keep them
+      # with the encrypted results so a launch crash can be diagnosed. Regular files only, max 20.
+      - name: Keep iOS crash reports
+        if: always()
+        run: |
+          mkdir -p "results/${{ matrix.persona }}/crash"
+          find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 -type f -name '*.ips' -mmin -120 2>/dev/null \
+            | head -20 | while IFS= read -r f; do cp -P "$f" "results/${{ matrix.persona }}/crash/"; done
+          ls "results/${{ matrix.persona }}/crash" | sed 's/^/crash report kept: /' || true
       - name: Encrypt results
         if: always()
         run: bash scripts/encrypt_results.sh "${{ matrix.persona }}"
