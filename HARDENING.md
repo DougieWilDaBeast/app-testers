@@ -55,6 +55,7 @@ bash scripts/collect_and_delete.sh <run id> <path to results_private.pem>
 | `build-android` and `build-ios` use Node 22 (was 20), PR #1 | Expo SDK 58 / React Native 0.88 need Node ^22.13, and Node 20 is end of life |
 | `build-ios` Xcode pick: tried newest below 26.3 (PR #2), then Xcode 16 (PR #3). Now Xcode 26.0 by default, with the `IOS_XCODE` repo variable to override | Xcode 26.3 (run 4) stops on a Swift data-race error in `expo-modules-jsi` 58.0.23 (`JavaScriptObject.swift:946`). Xcode 26.2 (run 5) also failed. Xcode 16.4 (run 7) has Swift tools 6.1, where Expo needs 6.2 |
 | `build-ios` runs on GitHub's `xcode-27` runner image (macOS 27, Apple Silicon) with Xcode 27 by default (`IOS_XCODE` still overrides) | Run 8 (burnpage, also Expo SDK 58) failed on Xcode 26.0.1 with the same `expo-modules-jsi` data-race error, so every Xcode 26 fails. EAS builds these apps with Xcode 27 |
+| iOS testers install AXe v2.2.0 from its release archive, checked against the SHA-256 in its Homebrew formula (was `brew install` of whatever is newest) | AXe v2.3.0 refuses every tap on the iOS 18 simulators the personas use ("The input was refused. No input was sent."), so every iPhone tester in runs 2, 9 and 10 stopped on the first screen. A pinned version also can't change under us next to the API key |
 | Encrypted build logs are kept for a day | When `build-ios` failed, `cleanup` deleted the only log within seconds |
 
 Notes for the next app or person:

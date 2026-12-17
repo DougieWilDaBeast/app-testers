@@ -437,7 +437,16 @@ jobs:
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
       - name: Tools (AXe, Pillow, Claude Code)
         run: |
-          brew install -q cameroncooke/axe/axe
+          # AXe pinned to v2.2.0 by checksum (same archive and SHA-256 as its Homebrew formula).
+          # v2.3.0 (13 Dec 2026) refuses every tap on iOS 18 simulators ("The input was refused",
+          # acquisitionFailed): runs 2, 9 and 10 never got past the first screen. v2.2.0 is what
+          # upstream's November runs used. Pinning also stops a new release running beside the API key unseen.
+          curl -fsSL -o axe.tgz https://github.com/cameroncooke/AXe/releases/download/v2.2.0/AXe-macOS-homebrew-v2.2.0.tar.gz
+          echo "66a8696752fe14266a111a231510ac233ce113ba39585aecf945b1e93ee899c1  axe.tgz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/axe" && tar xzf axe.tgz -C "$RUNNER_TEMP/axe" && rm axe.tgz
+          codesign --force --sign - --timestamp=none "$RUNNER_TEMP/axe/Frameworks/FBControlCore.framework" "$RUNNER_TEMP/axe/Frameworks/FBSimulatorControl.framework" "$RUNNER_TEMP/axe/axe"
+          echo "$RUNNER_TEMP/axe" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/axe/axe" --version
           python3 -m pip install -q --break-system-packages pillow
           npm install -g --silent @anthropic-ai/claude-code
 
