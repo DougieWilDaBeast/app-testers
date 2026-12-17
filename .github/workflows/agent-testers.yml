@@ -27,7 +27,7 @@ on:
         description: Android package / iOS bundle id (if a platform uses another id, the one inside its built app is used)
         default: com.example.tinytodo
       framework:
-        description: auto, flutter, expo, react-native, capacitor, nativescript, kmp, native or maui
+        description: auto, flutter, expo, react-native, capacitor, nativescript, kmp, native, maui or godot (Android only)
         default: auto
       android_build:
         description: "Custom Android build command or prebuilt download (optional, then set apk_path)"
@@ -176,6 +176,10 @@ jobs:
           path: ~/.npm
           key: npm-android-${{ hashFiles('**/package-lock.json') }}
           restore-keys: npm-android-
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4   # Godot and its Android template (framework godot)
+        with:
+          path: ~/.godot-ci
+          key: godot-ci-android-v1
       - name: Build APK (any framework, log kept private)
         env:
           APP_DIR: ${{ inputs.app != 'demo' && format('src/{0}', inputs.app_dir) || inputs.app_dir }}
@@ -398,7 +402,8 @@ jobs:
           profile: ${{ steps.profile.outputs.profile }}
           ram-size: 4096M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -dns-server 127.0.0.1
+          # Godot's canvas shaders need more uniforms than SwiftShader gives; ANGLE on SwiftShader has them
+          emulator-options: -no-window -gpu ${{ inputs.framework == 'godot' && 'swangle_indirect' || 'swiftshader_indirect' }} -no-snapshot -noaudio -no-boot-anim -dns-server 127.0.0.1
           script: bash scripts/android/run_agent.sh
 
       # Counts, durations, hashes and step ids only: no text of the app, no typed text

@@ -44,6 +44,9 @@ else build_args || exit 1; case "$FW" in
     TF=$(grep -ohE 'net[0-9.]+-android' ./*.csproj | head -1)
     q dotnet workload install maui-android && q dotnet publish -f "$TF" -c Release -p:AndroidPackageFormat=apk -o "$RUNNER_TEMP/maui" ${BUILD_ARGV[@]+"${BUILD_ARGV[@]}"} || fail
     OUT=$(find "$RUNNER_TEMP/maui" -name '*-Signed.apk' | head -1) ;;
+  godot)
+    # Godot 4: a plain debug APK for the x86_64 emulator, no preset or key needed from the game
+    q bash "$ROOT/scripts/build/godot_android.sh" || fail; OUT=build/testers/app.apk ;;
   kmp|native)
     D=.; [ -x ./gradlew ] || D=android
     (cd "$D" && chmod +x gradlew && q ./gradlew assembleDebug --build-cache ${BUILD_ARGV[@]+"${BUILD_ARGV[@]}"}) || fail; OUT=$(apk "$D" debug) ;;
