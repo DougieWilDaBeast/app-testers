@@ -36,7 +36,9 @@ def walk(n, acc):
 out, nn = Path(sys.argv[1]), sys.argv[2]
 out.mkdir(parents=True, exist_ok=True)
 raw = out / f"{nn}-raw.png"
-run("xcrun", "simctl", "io", UDID, "screenshot", "--type=png", str(raw))
+shot = subprocess.run(["xcrun", "simctl", "io", UDID, "screenshot", "--type=png", str(raw)], capture_output=True, text=True, timeout=60)
+if not raw.exists():
+    sys.exit("The screenshot failed (a problem of the test machine, not of the app): " + (shot.stderr or shot.stdout)[-400:])
 try:
     tree = json.loads(run("axe", "describe-ui", "--udid", UDID))
 except json.JSONDecodeError:
@@ -70,6 +72,8 @@ ox = oy = 0.0
 fw, fh = float(rf.get("width") or 0), float(rf.get("height") or 0)
 if fw and fh and fw < wpt - 2 and fh < hpt - 2 and not rf.get("x") and not rf.get("y"):
     ox, oy = (wpt - fw) / 2, (hpt - fh) / 2
+img.resize((round(img.size[0] / scale), round(hpt))).save(out / f"{nn}.png")
+raw.unlink()
 print(f"screenshot: {out}/{nn}.png ({wpt}x{round(hpt)} points; positions on the image = positions to tap)")
 if ox or oy:
     print(f"The app runs in a phone-sized window ({round(fw)}x{round(fh)}) in the middle of the screen: "

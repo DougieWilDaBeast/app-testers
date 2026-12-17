@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds an iOS Simulator .app (arm64, unsigned) for any supported framework.
+# Builds an iOS Simulator .app (arm64, signed ad hoc for the Simulator only) for any supported framework.
 # Usage: bash scripts/build/ios.sh <app dir> <framework|auto>
 # Env (optional): BUILD_COMMAND + ARTIFACT (custom build or prebuilt .app), IOS_SCHEME,
 #   BUILD_ARGS / BUILD_ARGS_SECRET (extra arguments for the automatic build: scripts/build/args.sh)
@@ -65,4 +65,14 @@ else build_args || exit 1; case "$FW" in
   *) echo "::error::Unknown framework $FW"; exit 1 ;;
 esac; fi
 [ -n "${OUT:-}" ] && [ -d "$OUT" ] || { echo "::error::No Simulator .app found after the $FW build"; exit 1; }
+# Unsigned Simulator apps get no Keychain (errSecMissingEntitlement), so an app that keeps a
+# key there (expo-secure-store, Keychain) fails to save. Sign it ad hoc with a Keychain group,
+# like Xcode's "Sign to Run Locally". Simulator only: nothing here can run on a phone.
+BID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$OUT/Info.plist" 2>/dev/null)
+if [ -n "$BID" ]; then
+  ENT="$RUNNER_TEMP/sim-entitlements.plist"
+  printf '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>application-identifier</key><string>SIMULATOR.%s</string><key>keychain-access-groups</key><array><string>SIMULATOR.%s</string></array></dict></plist>\n' "$BID" "$BID" > "$ENT"
+  q codesign --force --sign - --timestamp=none --entitlements "$ENT" "$OUT" && echo "Signed ad hoc for the Simulator (Keychain)" \
+    || echo "::warning::Ad hoc signing failed: Keychain saves will fail in the Simulator"
+fi
 tar czf "$ROOT/app-ios.tgz" -C "$(dirname "$OUT")" "$(basename "$OUT")"; echo "Simulator app ready ($FW)"
