@@ -61,7 +61,7 @@ bash scripts/collect_and_delete.sh <run id> <path to results_private.pem>
 | iOS screens: the device's real point scale comes from its simulator profile, and an iPhone-only app on an iPad has its positions moved into the phone-sized window | jonas (iPad) got a 546-point-wide screenshot for an 820-point screen and missed every tap |
 | iOS typing checks the text reached the field; text with accents or other scripts is never typed key by key (it was stripped), the tester is told to long-press and Paste | |
 | Brief: don't start iOS purchases or trials (Apple sign-in can't be finished), and run each command on its own (joined commands are blocked) | Runs 9 and 10 |
-| The Simulator .app is signed ad hoc with a Keychain group (scripts/build/ios.sh) | Unsigned, Keychain saves fail (run 11: Keep failed for every iOS tester). Simulator only |
+| The Simulator .app is built "Sign to Run Locally" (identity -), falling back to unsigned (scripts/build/ios.sh) | Unsigned, Keychain saves fail (run 11). Re-signing with codesign --entitlements made the Simulator kill the app at launch (run 12, Code Signature Invalid) |
 | iOS 27 personas: none for now (noah back on iOS 18) | Run 11 on xcode-27: simctl screenshots failed and the simulator took 9 minutes to boot; screen.py now prints the screenshot error |
 | Encrypted build logs are kept for a day | When `build-ios` failed, `cleanup` deleted the only log within seconds |
 
