@@ -37,4 +37,10 @@ def type_text(text, env=None):
 
 if __name__ == "__main__":
     type_text(sys.argv[1])
-    print("typed: check it on the next screenshot")
+    sent = "\n".join(prepare_lines(sys.argv[1]))
+    if sent != sys.argv[1].replace("\r\n", "\n").replace("\r", "\n").replace("\t", " "):
+        # adb types ASCII only: say so, so the change is never reported as an app bug
+        print(f"typed as {sent!r}: this tool can't type accents or other scripts (a limit of the test "
+              "machine, not the app). For such text, tap the letters on the on-screen keyboard.")
+    else:
+        print("typed: check it on the next screenshot")
