@@ -3,7 +3,8 @@ Usage: python3 scripts/android/screen.py <dir> <NN>
 Saves <dir>/<NN>.png at HALF size (cheaper to read) and prints each element
 with its centre in REAL screen pixels, ready for `adb shell input tap X Y`.
 Also prints crashes logged since the previous call, and an accessibility check
-(controls with no name, touch targets under 48 dp) when the screen fails it."""
+(controls with no name, touch targets under 48 dp) when the screen fails it, and
+says when nothing changed since the previous call (scripts/same_screen.py)."""
 import io, os, re, subprocess, sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -12,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import a11y  # noqa: E402
 import color_filter  # noqa: E402
 import ecr_trace  # noqa: E402
+import same_screen  # noqa: E402
 
 
 def adb(*a, raw=False):
@@ -60,7 +62,7 @@ def main(argv=None):
     png = png[png.find(b"\x89PNG"):] if b"\x89PNG" in png else png  # foldables print a warning first
     img = color_filter.apply(Image.open(io.BytesIO(png)).convert("RGB"))
     w, h = img.size
-    img.resize((w // 2, h // 2)).save(out / f"{nn}.png")
+    half = img.resize((w // 2, h // 2))
     print(f"screenshot: {out}/{nn}.png (screen {w}x{h}; image is half size: multiply positions read on it by 2)")
     # Out of the shared storage: the app could show it in a file picker, and a path that picks it would not replay
     adb("shell", "uiautomator", "dump", "/data/local/tmp/ui.xml")
@@ -76,7 +78,15 @@ def main(argv=None):
                 f.write(f"0\tscreen\t{out / (nn + '.xml')}\t{w}\t{h}\n")
     except Exception:  # noting the screen must never break seeing it
         pass
-    for line in elements(root, w, h):
+    lines = elements(root, w, h)
+    try:   # compared with the last picture before this one is saved: the agent may reuse a number
+        same = same_screen.note(out, nn, half, lines)
+    except Exception:  # noticing a repeat must never break seeing the screen
+        same = None
+    half.save(out / f"{nn}.png")
+    if same:
+        print(same)
+    for line in lines:
         print(line)
     try:
         memo = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "density_dpi"

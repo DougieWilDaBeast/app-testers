@@ -63,6 +63,9 @@ bash scripts/collect_and_delete.sh <run id> <path to results_private.pem>
 | Brief: don't start iOS purchases or trials (Apple sign-in can't be finished), and run each command on its own (joined commands are blocked) | Runs 9 and 10 |
 | The Simulator .app is built "Sign to Run Locally" (identity -), falling back to unsigned (scripts/build/ios.sh) | Unsigned, Keychain saves fail (run 11). Re-signing with codesign --entitlements made the Simulator kill the app at launch (run 12, Code Signature Invalid) |
 | iOS 27 personas: none for now (noah back on iOS 18) | Run 11 on xcode-27: simctl screenshots failed and the simulator took 9 minutes to boot; screen.py now prints the screenshot error |
+| `screen.py` (Android and iOS) prints `SAME SCREEN` when nothing changed since the last look (`scripts/same_screen.py`), and `type.py` on Android reads the field back | Ideas from phone assistants like zerotap (toolbox: phone agent playbook). A dead tap is often a real bug, and testers used to repeat it without noticing |
+| `briefs/task.md` + `scripts/count_actions.py`: one task, taps counted by the tools, shown in SUMMARY.md and compare.py. The task goes in the existing `bug_report` input (25-input limit) | A number to follow from one release to the next (`docs/one-task.md`) |
+| Persona `nadia` and `device.interrupt`: a text message after 8 actions, a call after 16 (`scripts/android/interrupt.sh`) | Real phones interrupt, the emulators never did |
 | Encrypted build logs are kept for a day | When `build-ios` failed, `cleanup` deleted the only log within seconds |
 
 Notes for the next app or person:

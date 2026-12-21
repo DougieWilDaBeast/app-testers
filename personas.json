@@ -99,6 +99,15 @@
     "device": {"name": "Pixel 7, Android 14, 200% font, German", "profile": "pixel_7", "android_api": 34, "font_scale": 2.0, "theme": "light"}
   },
   {
+    "id": "nadia",
+    "platform": "android",
+    "profile": "Vet on call, 37, always interrupted: messages and calls arrive while she uses the app.",
+    "goal": "Do the main task end to end while being interrupted, and check that nothing she wrote or started is lost.",
+    "locale": "en-US",
+    "geo": [39.7392, -104.9903],
+    "device": {"name": "Pixel 7, Android 14, interrupted", "profile": "pixel_7", "android_api": 34, "font_scale": 1.0, "theme": "light", "interrupt": true}
+  },
+  {
     "id": "clara",
     "platform": "ios",
     "profile": "Designer, 34, notices every misaligned pixel, refuses location access.",

@@ -1,11 +1,14 @@
 """scripts/android/type.py: offline shell-quoting and multiline safety tests."""
+import importlib.util
 import json
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "android" / "type.py"
@@ -104,6 +107,57 @@ class AndroidType(unittest.TestCase):
         proc2, calls2, _ = self.run_type("")
         self.assertEqual(proc2.returncode, 0, proc2.stderr)
         self.assertEqual([c for c in calls2 if c[:1] == ["text"]], [])
+
+    def test_no_screen_tree_says_check_the_screenshot(self):
+        proc, _, _ = self.run_type("hello")   # the fake adb has no screen to read
+        self.assertIn("typed: check it on the next screenshot", proc.stdout)
+
+
+spec = importlib.util.spec_from_file_location("android_type", SCRIPT)
+android_type = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(android_type)
+
+
+def field(text, **more):
+    return ET.Element("node", dict({"class": "android.widget.EditText", "focused": "true", "text": text}, **more))
+
+
+class ReadBack(unittest.TestCase):
+    def test_verdicts(self):
+        for sent, node, want in [
+            ("Buy milk", field("Buy milk"), "ok"),
+            ("two\nlines", field("two\nlines"), "ok"),
+            ("buy milk", field("Buy milk"), "case"),
+            ("milk", field("old textmilk"), "more"),
+            ("Buy milk", field("Buy mi"), "different"),
+            ("Buy milk", field(""), "empty"),
+            ("Buy milk", field("New task", hint="New task"), "empty"),
+            ("secret", field("\u2022" * 6, password="true"), "ok"),
+            ("secret", field("\u2022" * 5, password="true"), "different"),
+            ("", field("New task"), "unknown"),
+            ("", field(""), "ok"),
+            ("Buy milk", False, "no_field"),
+            ("Buy milk", None, "unknown"),
+        ]:
+            with self.subTest(sent=sent, want=want):
+                self.assertEqual(android_type.verdict(sent, node), want)
+                self.assertTrue(android_type.report(sent, node))
+
+    def read(self, xml):
+        with tempfile.TemporaryDirectory() as td:
+            adb = Path(td) / "adb"
+            _write_lf(adb, f"#!/bin/sh\n[ \"$1\" = exec-out ] && cat <<'X'\n{xml}\nX\nexit 0\n")
+            adb.chmod(0o755)
+            with mock.patch.dict(os.environ, {"PATH": f"{td}:{os.environ['PATH']}"}):
+                return android_type.focused_field()
+
+    def test_the_focused_field_is_read_from_the_phone(self):
+        two = ('<hierarchy><node class="android.widget.EditText" focused="false" text="other"/>'
+               '<node class="android.widget.EditText" focused="true" text="mine"/></hierarchy>')
+        self.assertEqual(self.read(two).get("text"), "mine")
+        self.assertIs(self.read('<hierarchy><node class="android.widget.Button" focused="true"/></hierarchy>'), False)
+        self.assertIsNone(self.read("ERROR: could not get idle state."))
+        self.assertIsNone(self.read("<!DOCTYPE x><hierarchy/>"))
 
 
 if __name__ == "__main__":

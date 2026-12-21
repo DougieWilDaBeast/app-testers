@@ -40,6 +40,12 @@ ok = r.returncode == 0 and landed() is not False
 if not ok and t.isascii():   # fallback: key by key (US layout)
     r = axe("type", t)
     ok = r.returncode == 0
+if ok and os.environ.get("ACTION_LOG"):   # noted for scripts/count_actions.py, never the text
+    try:
+        with open(os.environ["ACTION_LOG"], "a", encoding="utf-8") as f:
+            f.write("0\ttype\t\n")
+    except OSError:
+        pass
 if ok:
     print("typed: check it on the next screenshot")
 elif paste.returncode == 0:
