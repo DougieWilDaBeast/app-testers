@@ -49,6 +49,11 @@ for pid in wanted:
                 f"Unknown network for {pid}: {raw_network!r}. "
                 f"Use one of: {', '.join(NETWORK_CONDITIONS)}."
             )
+    interrupt = d.get("interrupt", False)
+    if not isinstance(interrupt, bool):
+        raise SystemExit(f"interrupt must be true or false for {pid}, not {interrupt!r}.")
+    if interrupt and platform != "android":   # a Simulator has no phone line
+        raise SystemExit(f"interrupt is Android-only (persona {pid} is {platform}).")
     if platform == "web":  # a mobile browser: Playwright device profile, see scripts/web/browser.py
         row.update({"emulate": d.get("emulate", "iPhone 15"), "device": d.get("name", d.get("emulate", "iPhone 15")),
                     "reduce_motion": "true" if d.get("reduce_motion") else "false"})
@@ -63,6 +68,6 @@ for pid in wanted:
     else:
         row.update({"profile": d.get("profile", "pixel_6"), "api": d.get("android_api", 34),
                     "font_scale": str(d.get("font_scale", 1.0)), "device": d.get("name", "Pixel 6, Android 14"),
-                    "network": network})
+                    "network": network, "interrupt": "true" if interrupt else "false"})
     rows.append(row)
 print(f"{platform}=" + json.dumps(rows, ensure_ascii=False))

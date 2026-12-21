@@ -26,5 +26,7 @@ case "${1:-}" in
   url) xcrun simctl openurl "$UDID" "$2" ;;
   *) echo "unknown gesture: ${1:-}"; exit 2 ;;
 esac
+# Noted for scripts/count_actions.py: the kind only, once it worked
+if [ -n "${ACTION_LOG:-}" ]; then printf '0\tgesture\t%s\n' "$1" >> "$ACTION_LOG" 2>/dev/null || true; fi
 sleep 1
 echo "done: $*"

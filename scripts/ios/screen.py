@@ -3,7 +3,8 @@ Usage: python3 scripts/ios/screen.py <dir> <NN>
 The PNG is resized to the screen size in POINTS, so a position read on the
 image goes straight to `bash scripts/ios/gesture.sh tap X Y`. Also warns
 when the app is no longer running or a crash report just appeared, and prints an
-accessibility check (controls with no name, touch targets under 44 pt)."""
+accessibility check (controls with no name, touch targets under 44 pt), and says
+when nothing changed since the previous call (scripts/same_screen.py)."""
 import json, os, subprocess, sys, time
 from pathlib import Path
 from PIL import Image
@@ -11,6 +12,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import a11y  # noqa: E402
 import color_filter  # noqa: E402
+import same_screen  # noqa: E402
 
 UDID, APP = os.environ["UDID"], os.environ.get("APP_ID", "")
 
@@ -72,13 +74,13 @@ ox = oy = 0.0
 fw, fh = float(rf.get("width") or 0), float(rf.get("height") or 0)
 if fw and fh and fw < wpt - 2 and fh < hpt - 2 and not rf.get("x") and not rf.get("y"):
     ox, oy = (wpt - fw) / 2, (hpt - fh) / 2
-img.resize((round(img.size[0] / scale), round(hpt))).save(out / f"{nn}.png")
+small = img.resize((round(img.size[0] / scale), round(hpt)))
 raw.unlink()
 print(f"screenshot: {out}/{nn}.png ({wpt}x{round(hpt)} points; positions on the image = positions to tap)")
 if ox or oy:
     print(f"The app runs in a phone-sized window ({round(fw)}x{round(fh)}) in the middle of the screen: "
           "the centres below are already moved to screen positions.")
-seen = set()
+seen, lines = set(), []
 for kind, label, value, f in els:
     if kind in ("Application", "Window", "ScrollBar") or f.get("width", 0) <= 0:
         continue
@@ -88,7 +90,16 @@ for kind, label, value, f in els:
     seen.add((label, value, cx, cy))
     name = "field" if "Field" in kind or kind == "TextArea" else ("button" if kind in ("Button", "Link", "Switch", "Cell", "Tab") else "text")
     extra = f" value \"{value[:40]}\"" if value and value != label else ""
-    print(f"- {name} \"{(label or value)[:70]}\"{extra} centre=({cx},{cy})")
+    lines.append(f"- {name} \"{(label or value)[:70]}\"{extra} centre=({cx},{cy})")
+try:   # compared with the last picture before this one is saved: the agent may reuse a number
+    same = same_screen.note(out, nn, small, lines)
+except Exception:  # noticing a repeat must never break seeing the screen
+    same = None
+small.save(out / f"{nn}.png")
+if same:
+    print(same)
+for line in lines:
+    print(line)
 try:
     check = a11y.ios(tree, wpt, hpt)
     if check:

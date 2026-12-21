@@ -54,7 +54,7 @@ on:
         description: Agent brief file
         default: AGENT_BRIEF.md
       bug_report:
-        description: "Bug to reproduce instead of exploring: an issue (owner/repo#123 or its URL) or the steps as text. Agents follow it: read it first"
+        description: "Bug to reproduce instead of exploring: an issue (owner/repo#123 or its URL) or the steps as text. Agents follow it: read it first. With brief=briefs/task.md: the one task to do, as a plain sentence"
         default: ""
       model:
         description: "Model: sonnet, opus, haiku (cheapest) or a full Claude id. With llm_base_url, the provider's model name"
@@ -376,6 +376,7 @@ jobs:
           INCREASE_CONTRAST: ${{ matrix.increase_contrast }}
           COLOR_FILTER: ${{ matrix.color_filter }}
           NETWORK: ${{ matrix.network }}
+          INTERRUPT: ${{ matrix.interrupt }}
           LOCALE: ${{ matrix.locale }}
           GEO: ${{ matrix.geo }}
           APP_ID: ${{ inputs.app_id }}

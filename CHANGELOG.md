@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Nothing changed**: on Android and iOS, `screen.py` says `SAME SCREEN` when neither the picture (status bar aside) nor the elements changed since the last look, and after a second one tells the tester to try another way and report a dead tap.
+- **Typing is read back (Android)**: `type.py` compares the focused field with what it sent and says when nothing landed, when old text is still there or when the app changed it.
+- **One task, taps counted**: [docs/one-task.md](docs/one-task.md).
+- **Interrupted persona (Android)**: `nadia`, or `"interrupt": true` in any Android persona's `device`: a text message and a call arrive in the middle of the test.
 - **Dashboard security** (#56 to #59): the local dashboard answers only requests addressed to 127.0.0.1 or localhost, so a web page cannot reach it by DNS rebinding, and every `/api/` call needs a token made at each start and given in the link it prints. Screenshots are served with a sandbox CSP, so an SVG opened on its own never runs, and the page has its own CSP. A screen tree with a DOCTYPE or an entity is refused.
 - **Plugin: no download in the setup skill**: you create the testers repo yourself from the README's Quick start, and the `setup` skill starts once it exists. The Claude plugin directory refuses a skill that downloads and runs the publisher's code without a pinned version and checksum.
 - **`map=changes`** (Android, no model): the robot maps the new version, [scripts/map_diff.py](scripts/map_diff.py) lists the screens that are new, changed or not reached since the kept map (`traces/<app>/map.json`), and the kept traces of `replay_traces` replay once each: [docs/dashboard.md](docs/dashboard.md#only-what-changed).

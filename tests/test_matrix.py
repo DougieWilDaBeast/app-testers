@@ -188,6 +188,21 @@ class Matrix(unittest.TestCase):
         # Prompt says what the condition is for so normal loading time is not flagged as a bug
         self.assertIn("report spinners that never stop, double submits or errors with no message, not normal loading time", android)
 
+    def test_interrupt_is_android_only_and_reaches_the_job(self):
+        noisy = [p["id"] for p in PERSONAS if p["device"].get("interrupt")]
+        self.assertTrue(noisy, "expected at least one interrupted persona")
+        for row in rows("android", "all"):
+            self.assertEqual(row["interrupt"], "true" if row["persona"] in noisy else "false")
+        self.assertIn("INTERRUPT: ${{ matrix.interrupt }}", job("android"))
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "personas.json").write_text(json.dumps([
+                {"id": "a_text", "platform": "android", "device": {"interrupt": "yes"}},
+                {"id": "i_on", "platform": "ios", "device": {"interrupt": True}}]), encoding="utf-8")
+            for plat, pid, why in (("android", "a_text", "must be true or false"), ("ios", "i_on", "Android-only")):
+                out = matrix(plat, pid, cwd=tmp)
+                self.assertNotEqual(out.returncode, 0)
+                self.assertIn(why, out.stderr)
+
     def test_rows_have_every_key_the_jobs_read(self):
         for platform in ("android", "ios", "web"):
             used = set(re.findall(r"matrix\.([a-z_]+)", job(platform)))

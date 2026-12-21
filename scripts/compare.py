@@ -27,6 +27,7 @@ def load(run_dir):
         areas = [str(i.get("area") or "").strip().lower()
                  for i in data.get("improvements") or [] if isinstance(i, dict) and i.get("title")]
         run[persona] = {"score": number(data.get("score")), "actions": number(data.get("actions")),
+                        "taps": number(data.get("taps")),
                         "goal": goal if goal in GOALS else "", "issues": issues,
                         "areas": [a if a in AREAS else "other" for a in areas]}
     return run
@@ -83,6 +84,12 @@ def render(a, b, names=("A", "B"), dirs=("", "")):
         lines.append(f"| {label} | {x} | {y} |")
 
     personas = personas_by_id()
+    tapped = [p for p in both if a[p]["taps"] is not None and b[p]["taps"] is not None]
+    if tapped:
+        lines += ["", "## Taps, counted by the tools", "", f"| Persona | Taps {na} | Taps {nb} | Change |", "|---|---|---|---|"]
+        lines += [f"| {p} | {fmt(a[p]['taps'])} | {fmt(b[p]['taps'])} | {b[p]['taps'] - a[p]['taps']:+g} |" for p in tapped]
+        lines += ["", "Only comparable when both runs did the same task (briefs/task.md) and reached it. "
+                      "A tester wanders a little: trust a gap that repeats."]
     lines += ["", "## Persona by persona", "",
               f"| Persona | Device | Language | Goal {na} | Goal {nb} | Actions {na} | Actions {nb} "
               f"| Score {na} | Score {nb} | Issues {na} | Issues {nb} |", "|---|---|---|---|---|---|---|---|---|---|---|"]

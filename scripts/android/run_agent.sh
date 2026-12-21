@@ -166,11 +166,21 @@ case "${MAP:-none}" in
     ECR_ACTION_LOG="$PWD/results/$PERSONA/actions.tsv"
     export ECR_ACTION_LOG
     : > "$ECR_ACTION_LOG"
+    INT=""
+    if [ "${INTERRUPT:-false}" = true ]; then
+      SETTINGS="$SETTINGS This phone is never quiet: a text message and a call from 5550142 may arrive while you work. The test machine sends them, they are not bugs. Do what your persona would (ignore, look, decline, come back), then check that the app kept your place, your text and what was running."
+      bash scripts/android/interrupt.sh "$ECR_ACTION_LOG" "results/$PERSONA/interruptions.txt" & INT=$!
+    fi
     PATH="$PWD/scripts/android/shim:$PATH" claude -p "Read $BRIEF and personas.json, then do the mission until the final report. PERSONA=$PERSONA PLATFORM=android APP_ID=$APP_ID. $SETTINGS Report anything that does not fit this screen (cut text, off-screen buttons, broken layout)." \
       --model "${MODEL:-sonnet}" --max-turns 400 --output-format json --tools "$AGENT_TOOLS" --allowedTools "$ALLOWED" \
       > results/agent-output.json 2> results/agent-errors.txt
     CODE=$?
+    if [ -n "$INT" ]; then
+      kill "$INT" 2>/dev/null; adb emu gsm cancel 5550142 >/dev/null 2>&1
+      echo "Interruptions sent: $(cut -d' ' -f1 "results/$PERSONA/interruptions.txt" 2>/dev/null | tr '\n' ' ')"
+    fi
     python3 scripts/agent_status.py results/agent-output.json results/agent-errors.txt "$PERSONA" || true
+    python3 scripts/count_actions.py "$ECR_ACTION_LOG" "results/$PERSONA/taps.json" "$PERSONA" || true
     python3 scripts/ecr_trace.py "results/$PERSONA" --persona "$PERSONA" --app-id "$APP_ID" --agent-output results/agent-output.json || true   # never fails the run
     # When traces are kept for this persona and app (traces/<app>/<persona>/): did the agent reach their last screen?
     python3 scripts/goal_check.py "results/$PERSONA" --persona "$PERSONA" --app-id "$APP_ID" || true

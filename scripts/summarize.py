@@ -59,6 +59,11 @@ def per_persona(run_dir):
         except (OSError, ValueError):
             continue
         if isinstance(data, dict):
+            data.pop("taps", None)   # counted by the tools (scripts/count_actions.py), never by the agent
+            try:
+                data["taps"] = json.loads((f.parent / "taps.json").read_text(encoding="utf-8")).get("taps")
+            except (OSError, ValueError, AttributeError):
+                pass
             yield f.parent.name, data
 
 
@@ -125,7 +130,7 @@ def load_walkthrough(run_dir):
                           "screen": str(i.get("screen") or "").strip(), "screens": [str(x) for x in screens]})
         if goal or ideas:
             rows.append({"persona": persona, "goal": goal if goal in GOALS else ("?" if goal else ""),
-                         "actions": number(data.get("actions")), "score": number(data.get("score")),
+                         "actions": number(data.get("actions")), "taps": number(data.get("taps")), "score": number(data.get("score")),
                          "ideas": ideas})
     return rows
 
@@ -174,13 +179,14 @@ def render_walkthrough(rows):
                     f"of {len(rows)} personas.")
     if actions:
         head.append(f"Median: {median(actions):g} actions.")
+    counted = any(r["taps"] is not None for r in rows)   # by the tools, not from the agent's memory
     lines = ["## Walkthrough", "", " ".join(head), "",
-             "| Persona | Device | Language | Text size | Goal reached | Actions | Score |",
-             "|---|---|---|---|---|---|---|"]
+             "| Persona | Device | Language | Text size | Goal reached | Actions | Score |" + (" Taps counted |" if counted else ""),
+             "|---|---|---|---|---|---|---|" + ("---|" if counted else "")]
     for r in sorted(rows, key=lambda x: (GOALS.index(x["goal"]) if x["goal"] in GOALS else 3, x["persona"])):
         device, locale, size = phone(personas.get(r["persona"]))
         lines.append(f"| {r['persona']} | {cell(device)} | {locale} | {size} | {r['goal'] or '?'} "
-                     f"| {num(r['actions'])} | {num(r['score'])} |")
+                     f"| {num(r['actions'])} | {num(r['score'])} |" + (f" {num(r['taps'])} |" if counted else ""))
     ideas = [dict(i, persona=r["persona"]) for r in rows for i in r["ideas"]]
     if not ideas:
         return lines + [""]
