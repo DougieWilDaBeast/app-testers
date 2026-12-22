@@ -29,9 +29,8 @@ def rows(platform, personas, cwd=ROOT):
     out = matrix(platform, personas, cwd=cwd)
     if out.returncode:
         raise AssertionError(out.stderr)
-    key, _, value = out.stdout.strip().partition("=")
-    assert key == platform, out.stdout
-    return json.loads(value)
+    lines = dict(line.split("=", 1) for line in out.stdout.strip().splitlines())
+    return json.loads(lines[platform])
 
 
 def job(name):
@@ -52,6 +51,30 @@ class Matrix(unittest.TestCase):
     def test_names_keep_their_order_and_spaces_are_ignored(self):
         names = [p["id"] for p in PERSONAS if p["platform"] == "android"][:3]
         self.assertEqual([r["persona"] for r in rows("android", " , ".join(reversed(names)))], names[::-1])
+
+    def test_at_27_moves_an_ios_persona_to_the_mac_that_built_the_app(self):
+        out = matrix("ios", "clara@27, noah")
+        lines = dict(line.split("=", 1) for line in out.stdout.strip().splitlines())
+        here, other = json.loads(lines["ios_build_mac"]), json.loads(lines["ios"])
+        self.assertEqual([(r["persona"], r["ios"], r["runner"]) for r in here], [("clara", "27", "build-mac")])
+        self.assertEqual([(r["persona"], r["ios"]) for r in other], [("noah", "18")])
+        self.assertEqual(here[0]["locale"], "fr-FR")   # the same person, another phone
+
+    def test_every_ios_persona_has_an_ios_27_phone_of_its_kind(self):
+        ids = [p["id"] for p in PERSONAS if p["platform"] == "ios"]
+        out = matrix("ios", ",".join(f"{i}@27" for i in ids))
+        here = json.loads(dict(l.split("=", 1) for l in out.stdout.strip().splitlines())["ios_build_mac"])
+        # Phones and iPads the xcode-27 image lists for iOS 27.0 or 27.2 (its README, December 2026)
+        listed = {"iPhone 17", "iPhone 17e", "iPhone 18 Pro", "iPhone 18 Pro Max", "iPhone Air", "iPad Air 11-inch (M4)",
+                  "iPad mini (A17 Pro)", "iPad Pro 13-inch (M5)"}
+        old = {p["id"]: p["device"]["simulator"] for p in PERSONAS if p["platform"] == "ios"}
+        for r in here:
+            self.assertIn(r["simulator"], listed)
+            self.assertEqual(r["simulator"].startswith("iPad"), old[r["persona"]].startswith("iPad"), r["persona"])
+
+    def test_at_27_is_refused_twice_or_on_android(self):
+        self.assertIn("named twice", matrix("ios", "clara,clara@27").stderr)
+        self.assertIn("iOS personas only", matrix("android", "anna@27").stderr)
 
     def test_unknown_persona_stops_the_run(self):
         out = matrix("android", "nobody")

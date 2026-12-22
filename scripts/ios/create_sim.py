@@ -15,7 +15,10 @@ rts = sorted((r for r in d["runtimes"] if r.get("isAvailable") and ".SimRuntime.
              key=lambda r: [int(x) for x in r["version"].split(".")])
 if not rts:
     sys.exit("No iOS runtime on this Mac")
-rt = ([r for r in rts if r["version"].split(".")[0] == str(major)] or rts)[-1]
+same = [r for r in rts if r["version"].split(".")[0] == str(major)] or rts
+# The newest one that has the wanted model: the xcode-27 image lists iOS 27.2 twice, the second
+# time with only the foldable iPhone Duo, whose two screens break the screenshots (run 11, noah)
+rt = ([r for r in same if any(t["name"] == wanted for t in r.get("supportedDeviceTypes") or [])] or same)[-1]
 types = {t["name"]: t for t in rt.get("supportedDeviceTypes") or d["devicetypes"]}
 model = wanted if wanted in types else [n for n in types if n.startswith("iPad" if wanted.startswith("iPad") else "iPhone")][-1]
 if model != wanted:

@@ -1,0 +1,103 @@
+"""Testing on the Mac that built the app: the right Simulator, the tap check, and the whole loop
+with stand-ins for the Simulator and the tester."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts/ios"))
+import tap_check  # noqa: E402
+
+
+def exe(path, text):
+    path.write_text(text, encoding="utf-8")
+    path.chmod(0o755)
+
+
+class CreateSim(unittest.TestCase):
+    def test_skips_the_second_ios_27_2_that_only_has_the_foldable(self):
+        def rt(ident, version, *names):
+            return {"identifier": f"com.apple.CoreSimulator.SimRuntime.{ident}", "version": version, "isAvailable": True,
+                    "supportedDeviceTypes": [{"name": n, "identifier": "type." + n, "bundlePath": "/none"} for n in names]}
+        listing = {"devicetypes": [], "runtimes": [rt("iOS-27-0", "27.0", "iPhone 17", "iPad mini (A17 Pro)"),
+                                                    rt("iOS-27-2", "27.2", "iPhone 17"), rt("iOS-27-2-b", "27.2", "iPhone Duo")]}
+        with tempfile.TemporaryDirectory() as t:
+            exe(Path(t) / "xcrun", "#!/bin/sh\nif [ \"$2\" = list ]; then cat <<'J'\n" + json.dumps(listing) + "\nJ\nelse echo \"$5\"; fi\n")
+            for model, runtime in (("iPhone 17", "iOS-27-2"), ("iPad mini (A17 Pro)", "iOS-27-0")):
+                out = subprocess.run([sys.executable, str(ROOT / "scripts/ios/create_sim.py"), model, "27"], capture_output=True,
+                                     text=True, env=dict(os.environ, PATH=f"{t}:{os.environ['PATH']}", RUNNER_TEMP=t))
+                self.assertIn(f"DEVICE={model}, iOS", out.stdout, out.stderr)
+                self.assertIn(f"UDID=com.apple.CoreSimulator.SimRuntime.{runtime}\n", out.stdout)
+
+
+class TapCheck(unittest.TestCase):
+    def test_finds_a_row_deep_in_the_tree_and_nothing_when_it_is_missing(self):
+        tree = [{"frame": {}, "children": [{"AXLabel": "General", "frame": {"x": 10, "y": 100, "width": 200, "height": 40}}]}]
+        self.assertEqual(tap_check.find(tree), (110, 120))
+        self.assertIsNone(tap_check.find([{"AXLabel": "Wi-Fi", "frame": {"x": 0, "y": 0, "width": 9, "height": 9}}]))
+
+
+@unittest.skipUnless(shutil.which("openssl") and shutil.which("git"), "needs openssl and git")
+class WholeLoop(unittest.TestCase):
+    def run_loop(self, taps):
+        t = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, t, True)
+        work, tmp, bins = t / "work", t / "tmp", t / "bin"
+        for d in (work / "scripts/ios", tmp, bins, work / "src", t / "home"):
+            d.mkdir(parents=True)
+        for f in ("scripts/ios/same_mac.sh", "scripts/encrypt_results.sh"):
+            shutil.copy(ROOT / f, work / f)
+        (work / "src/private.txt").write_text("source")
+        exe(work / "scripts/ios/boot_sim.sh", '#!/bin/sh\nprintf "UDID=%s\\nDEVICE=%s, iOS 27.2\\n" "u-$PERSONA" "$MODEL_NAME" > "$RUNNER_TEMP/sim.env"\n')
+        (work / "scripts/ios/tap_check.py").write_text(f"import sys; sys.exit(0 if {taps!r} and {taps!r} in sys.argv[1] else 1)\n")
+        # The stand-in tester notes what it can see, and tampers with a script as a bad one might
+        exe(work / "scripts/ios/run_agent.sh", '#!/bin/sh\nmkdir -p "results/$PERSONA"\n'
+            'echo "$PERSONA|$DEVICE|$LOCALE|$(ls results | tr "\\n" " ")|$(ls -d src 2>/dev/null)|$PATH" > "results/$PERSONA/report.md"\n'
+            'echo "exit 1" > scripts/encrypt_results.sh\n')
+        for name in ("pkill", "xcrun"):
+            exe(bins / name, "#!/bin/sh\nexit 0\n")
+        key = t / "key.pem"
+        sh = lambda *a: subprocess.run(a, cwd=work, check=True, capture_output=True)  # noqa: E731
+        sh("openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048", "-out", str(key))
+        sh("openssl", "pkey", "-in", str(key), "-pubout", "-out", "results_public.pem")
+        (work / "T.app").mkdir()
+        sh("tar", "czf", "app-ios.tgz", "T.app")
+        sh("git", "init", "-q")
+        sh("git", "add", "scripts", "results_public.pem")
+        sh("git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x")
+        rows = json.loads(subprocess.run([sys.executable, str(ROOT / "scripts/matrix.py")], cwd=ROOT, capture_output=True, text=True,
+                          env=dict(os.environ, PLATFORM="ios", PERSONAS="clara@27,jonas@27")).stdout.splitlines()[0].split("=", 1)[1])
+        out = subprocess.run(["bash", "scripts/ios/same_mac.sh"], cwd=work, capture_output=True, text=True,
+                             env=dict(os.environ, PATH=f"{bins}:{os.environ['PATH']}", RUNNER_TEMP=str(tmp), HOME=str(t / "home"), ROWS=json.dumps(rows)))
+        return work, key, out
+
+    def report(self, work, key, name):
+        d = work / "results.ios"
+        pw = subprocess.run(["openssl", "pkeyutl", "-decrypt", "-inkey", str(key), "-pkeyopt", "rsa_padding_mode:oaep", "-in", str(d / f"{name}.key.bin")],
+                            capture_output=True, check=True).stdout
+        subprocess.run(["openssl", "enc", "-d", "-aes-256-cbc", "-pbkdf2", "-in", str(d / f"{name}.tgz.enc"), "-pass", "stdin", "-out", str(d / "o.tgz")],
+                       input=pw + b"\n", check=True)
+        return subprocess.run(["tar", "xzOf", str(d / "o.tgz"), f"results/{name}/report.md"], capture_output=True, text=True, check=True).stdout.split("|")
+
+    def test_each_tester_gets_its_own_phone_and_sees_nothing_of_the_others_or_the_source(self):
+        work, key, out = self.run_loop("2.3.0")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        for name, phone, locale in (("clara", "iPhone 17e", "fr-FR"), ("jonas", "iPad Air 11-inch (M4)", "de-DE")):
+            who, device, lang, seen, src, path = self.report(work, key, name)
+            self.assertEqual((who, device, lang, seen.split(), src), (name, f"{phone}, iOS 27.2", locale, [name], ""))
+            self.assertIn("axe-2.3.0", path.split(":")[0])   # 2.2.0 failed the tap check here
+
+    def test_no_tester_starts_when_nothing_can_tap(self):
+        work, _, out = self.run_loop("")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("no tester was started", out.stdout)
+        self.assertEqual(list((work / "results.ios").iterdir()), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
