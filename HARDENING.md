@@ -76,6 +76,9 @@ Notes for the next app or person:
 - To read a failed build, download `build-log-ios` (`gh api repos/<repo>/actions/runs/<id>/artifacts`, then `.../artifacts/<artifact id>/zip`) and decrypt it like the results (`scripts/collect.sh` method).
 - The workflow is at GitHub's limit of 25 `workflow_dispatch` inputs, so new settings go in repo variables (like `IOS_XCODE`), not inputs.
 - The public job logs show only step names, the selected Xcode and timings. Everything from the build stays encrypted.
+- iPhone testers often get no Mac in busy hours: GitHub's free Macs ran short on 22 Dec 2026, and a tester that waits 15 minutes is dropped. "No Mac" says nothing about the app. Start Android and iPhone as separate runs, so one doesn't hold up the other, and try iPhone again at a quieter time.
+- For testers that were dropped, start a new run. "Re-run failed jobs" can't work once the run has deleted its app build.
+- Read each persona's `goal` in `personas.json` before testing another app. Some were written for one app (`helga` is asked to burn a note), and that tester then looks for something the app doesn't have.
 
 ## Godot games (17 Dec 2026, The Proving Ground)
 
