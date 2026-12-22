@@ -103,6 +103,7 @@ class AndroidType(unittest.TestCase):
         text_calls = [c for c in calls if c[:1] == ["text"]]
         self.assertEqual(text_calls, [["text", "cafe%sok"]])
         self.assertEqual(action_log.read_text(encoding="utf-8"), "0\ttype\tcafe ok\n")
+        self.assertEqual((action_log.parent / "checks.tsv").read_text(encoding="utf-8"), "typed\tunknown\n")
 
         proc2, calls2, _ = self.run_type("")
         self.assertEqual(proc2.returncode, 0, proc2.stderr)

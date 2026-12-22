@@ -86,6 +86,7 @@ def main(argv=None):
     half.save(out / f"{nn}.png")
     if same:
         print(same)
+        same_screen.keep("same screen", nn)
     for line in lines:
         print(line)
     try:
