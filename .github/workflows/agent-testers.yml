@@ -221,8 +221,11 @@ jobs:
     if: needs.plan.outputs.ios != '[]' || needs.plan.outputs.ios_build_mac != '[]'
     environment: testers   # secrets live here; only the main branch may use it
     runs-on: xcode-27   # Expo SDK 58: every Xcode 26 (26.0-26.3) hits the expo-modules-jsi data-race error, 16.x is too old; EAS uses Xcode 27
+    outputs: { got_mac: "${{ steps.mac.outputs.yes }}" }   # a job that got no Mac never sets this
     timeout-minutes: 240   # with testers on this Mac: about 20 minutes each, one after another
-    steps:
+    steps: &build_ios_steps
+      - id: mac
+        run: echo "yes=1" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { persist-credentials: false }   # testers may run on this Mac: no token in .git/config
       - name: Check the app's secrets exist
@@ -314,6 +317,36 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always() && needs.plan.outputs.ios_build_mac != '[]'
         with: { name: results-ios, path: results.ios/, retention-days: 3, if-no-files-found: warn }
+
+  # GitHub drops a job that got no Mac after 15 minutes. These ask again, up to three times, inside
+  # the run Will approved. Only when the try before never got a Mac: a failed build or a tester that
+  # ran is never repeated, and cancelling the run stops them all.
+  build-ios-2:
+    needs: [plan, build-ios]
+    if: ${{ !cancelled() && needs.build-ios.result == 'cancelled' && needs.build-ios.outputs.got_mac != '1' }}
+    environment: testers
+    runs-on: xcode-27
+    outputs: { got_mac: "${{ steps.mac.outputs.yes }}" }
+    timeout-minutes: 240
+    steps: *build_ios_steps
+
+  build-ios-3:
+    needs: [plan, build-ios-2]
+    if: ${{ !cancelled() && needs.build-ios-2.result == 'cancelled' && needs.build-ios-2.outputs.got_mac != '1' }}
+    environment: testers
+    runs-on: xcode-27
+    outputs: { got_mac: "${{ steps.mac.outputs.yes }}" }
+    timeout-minutes: 240
+    steps: *build_ios_steps
+
+  build-ios-4:
+    needs: [plan, build-ios-3]
+    if: ${{ !cancelled() && needs.build-ios-3.result == 'cancelled' && needs.build-ios-3.outputs.got_mac != '1' }}
+    environment: testers
+    runs-on: xcode-27
+    outputs: { got_mac: "${{ steps.mac.outputs.yes }}" }
+    timeout-minutes: 240
+    steps: *build_ios_steps
 
   android:
     needs: [plan, build-android]
@@ -458,8 +491,10 @@ jobs:
         with: { name: "results-${{ matrix.persona }}", path: results.enc/, retention-days: 3 }
 
   ios:
-    needs: [plan, build-ios]
-    if: needs.plan.outputs.ios != '[]'
+    needs: [plan, build-ios, build-ios-2, build-ios-3, build-ios-4]
+    if: >-
+      ${{ !cancelled() && needs.plan.outputs.ios != '[]' && (needs.build-ios.result == 'success' || needs.build-ios-2.result == 'success'
+      || needs.build-ios-3.result == 'success' || needs.build-ios-4.result == 'success') }}
     environment: testers   # secrets live here; only the main branch may use it
     # The persona's iOS version picks the Mac: iOS 27 personas on the xcode-27 image (same as
     # the build), the others on macos-15, which has the iOS 18 simulators (see the matrix script).
@@ -648,7 +683,7 @@ jobs:
   # Hardening: the encrypted app builds and build logs are deleted as soon as the testers are done,
   # instead of waiting for their 1-day expiry. Only the encrypted results stay (3 days) for collect.
   cleanup:
-    needs: [build-android, build-ios, android, ios, web]
+    needs: [build-android, build-ios, build-ios-2, build-ios-3, build-ios-4, android, ios, web]
     if: always()
     runs-on: ubuntu-latest
     permissions:
