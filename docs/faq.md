@@ -32,7 +32,7 @@ Yes. Run the workflow from a private repo, with a read-only `SOURCE_REPO_TOKEN` 
 
 ## Can I make my own personas?
 
-Yes. A persona is a few lines in [personas.json](../personas.json): device, OS version, language, text size, dark mode, location, who they are and what they try to do. Optional settings in `device`: `"increase_contrast": true` (Increase Contrast on iOS, high contrast text on Android), `"reduce_motion": true` (iOS and web: Android emulators already run with animations off), `"color_filter"` (`"protanopia"`, `"deuteranopia"` or `"tritanopia"`, applied to screenshots on Android, iOS and web), `"network"` (`"slow"` or `"flaky"`, Android emulator only) and `"interrupt": true` (a text message, then a call, arrive during the test, Android emulator only).
+Yes. A persona is a few lines in [personas.json](../personas.json): device, OS version, language, text size, dark mode, location, who they are and what they try to do. Optional settings in `device`: `"increase_contrast": true` (Increase Contrast on iOS, high contrast text on Android), `"reduce_motion": true` (iOS and web: Android emulators already run with animations off, except with `briefs/burn.md`), `"color_filter"` (`"protanopia"`, `"deuteranopia"` or `"tritanopia"`, applied to screenshots on Android, iOS and web), `"network"` (`"slow"` or `"flaky"`, Android emulator only) and `"interrupt": true` (a text message, then a call, arrive during the test, Android emulator only).
 
 ## What does it get wrong?
 
