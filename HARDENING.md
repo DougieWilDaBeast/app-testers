@@ -67,8 +67,11 @@ bash scripts/collect_and_delete.sh <run id> <path to results_private.pem>
 | `briefs/task.md` + `scripts/count_actions.py`: one task, taps counted by the tools, shown in SUMMARY.md and compare.py. The task goes in the existing `bug_report` input (25-input limit) | A number to follow from one release to the next (`docs/one-task.md`) |
 | Persona `nadia` and `device.interrupt`: a text message after 8 actions, a call after 16 (`scripts/android/interrupt.sh`) | Real phones interrupt, the emulators never did |
 | Encrypted build logs are kept for a day | When `build-ios` failed, `cleanup` deleted the only log within seconds |
+| Android animations stay on for `briefs/burn.md` (PR #11); off for every other run | With animations off an app sees reduced motion: two rounds of testers (runs 31 and 37) went through a falling-ash ending that their phones could never show |
 
 Notes for the next app or person:
+- A tester says the app froze? The emulators draw about one frame a second, and a heavy shader can hold the first opening of a screen for 20 to 40 s. A tap during that brings "isn't responding". Compare with older runs and a real phone before you log it as an app bug. `record_video` shows the length of a stall.
+- Briefs that judge an animation need animations on: add the brief to the `disable-animations` line in the workflow.
 - Check the app's Expo SDK before a run. SDK 58 needs Node 22, and it builds on EAS with the iOS 27.1 SDK (Xcode 27). `build-ios` therefore runs on `xcode-27` (generally available since Oct 2026). The `ios` tester job stays on `macos-15`, because a Simulator build runs there fine.
 - To read a failed build, download `build-log-ios` (`gh api repos/<repo>/actions/runs/<id>/artifacts`, then `.../artifacts/<artifact id>/zip`) and decrypt it like the results (`scripts/collect.sh` method).
 - The workflow is at GitHub's limit of 25 `workflow_dispatch` inputs, so new settings go in repo variables (like `IOS_XCODE`), not inputs.
