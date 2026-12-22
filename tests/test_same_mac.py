@@ -99,5 +99,27 @@ class WholeLoop(unittest.TestCase):
         self.assertEqual(list((work / "results.ios").iterdir()), [])
 
 
+class AskAgain(unittest.TestCase):
+    def test_the_retries_are_the_same_job_behind_the_same_gate(self):
+        try:
+            import yaml
+        except ImportError:
+            self.skipTest("needs PyYAML")
+        jobs = yaml.safe_load((ROOT / ".github/workflows/agent-testers.yml").read_text(encoding="utf-8"))["jobs"]
+        self.assertEqual(jobs["plan"]["environment"], "approve")
+        before = "build-ios"
+        for name in ("build-ios-2", "build-ios-3", "build-ios-4"):
+            job = jobs[name]
+            for key in ("steps", "runs-on", "environment", "outputs", "timeout-minutes"):
+                self.assertEqual(job[key], jobs["build-ios"][key], f"{name} {key}")
+            self.assertEqual(job["needs"], ["plan", before])
+            self.assertIn("!cancelled()", job["if"])
+            self.assertIn(f"needs.{before}.result == 'cancelled'", job["if"])
+            self.assertIn(f"needs.{before}.outputs.got_mac != '1'", job["if"])
+            self.assertIn(name, jobs["ios"]["needs"])
+            self.assertIn(name, jobs["cleanup"]["needs"])   # the app build is deleted only after every try
+            before = name
+
+
 if __name__ == "__main__":
     unittest.main()
