@@ -402,7 +402,9 @@ jobs:
           arch: x86_64
           profile: ${{ steps.profile.outputs.profile }}
           ram-size: 4096M
-          disable-animations: true
+          # Off for speed, except for the burn brief: with animations off an app sees "reduced motion"
+          # and shows its calmer version, so no tester could see Burnpage's falling ash
+          disable-animations: ${{ inputs.brief != 'briefs/burn.md' }}
           # Godot's canvas shaders need more uniforms than SwiftShader gives; ANGLE on SwiftShader has them
           emulator-options: -no-window -gpu ${{ inputs.framework == 'godot' && 'swangle_indirect' || 'swiftshader_indirect' }} -no-snapshot -noaudio -no-boot-anim -dns-server 127.0.0.1
           script: bash scripts/android/run_agent.sh

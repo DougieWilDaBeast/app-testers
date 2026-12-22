@@ -31,7 +31,7 @@ case "$APP_ID" in ""|*[!A-Za-z0-9._-]*) echo "::error::invalid app id from the A
 adb install -r -g app.apk || adb install -r app.apk
 adb shell settings put system font_scale "${FONT_SCALE:-1.0}"
 [ "${THEME:-light}" = dark ] && adb shell cmd uimode night yes
-# High contrast text and color blindness filter. Animations are already off on every emulator (disable-animations in the workflow).
+# High contrast text and color blindness filter. Animations are already off on the emulators, except for briefs/burn.md (disable-animations in the workflow).
 # Color blindness simulation is applied directly to screenshots in scripts/android/screen.py, since SurfaceFlinger's
 # display daltonizer does not affect `adb exec-out screencap`.
 A11Y=""
