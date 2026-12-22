@@ -6,6 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import ecr_trace  # noqa: E402
+import same_screen  # noqa: E402
 
 
 def prepare_lines(text):
@@ -109,4 +110,5 @@ if __name__ == "__main__":
     if verdict(sent, field) in ("different", "empty"):   # a slow phone may still be writing
         time.sleep(1.5)
         field = focused_field()
+    same_screen.keep("typed", verdict(sent, field))
     print(report(sent, field))

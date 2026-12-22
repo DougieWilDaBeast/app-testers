@@ -72,13 +72,14 @@ class SameScreen(unittest.TestCase):
         (tmp / "ui.xml").write_text(SAMPLE_XML, encoding="utf-8")
         Image.new("RGB", (1080, 2400), (240, 240, 240)).save(tmp / "in.png")
         env = dict(os.environ, PATH=f"{tmp}:{os.environ['PATH']}", FAKE_PNG=str(tmp / "in.png"), FAKE_XML=str(tmp / "ui.xml"))
-        env.pop("ECR_ACTION_LOG", None)
+        env["ECR_ACTION_LOG"] = str(tmp / "actions.tsv")
         said = [subprocess.run([sys.executable, str(ROOT / "scripts/android/screen.py"), str(tmp / "o"), n], env=env,
                                capture_output=True, text=True, check=True).stdout.splitlines() for n in ("01", "02")]
         self.assertFalse(any("SAME SCREEN" in line for line in said[0]))
         self.assertTrue(said[1][1].startswith("SAME SCREEN: nothing changed since 01.png"))
         self.assertEqual(said[1][2:], said[0][1:])
         self.assertTrue((tmp / "o/02.png").exists())
+        self.assertEqual((tmp / "checks.tsv").read_text(), "same screen\t02\n")
 
 
 if __name__ == "__main__":

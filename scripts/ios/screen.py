@@ -98,6 +98,7 @@ except Exception:  # noticing a repeat must never break seeing the screen
 small.save(out / f"{nn}.png")
 if same:
     print(same)
+    same_screen.keep("same screen", nn)
 for line in lines:
     print(line)
 try:

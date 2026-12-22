@@ -28,6 +28,18 @@ def same_picture(a, b):
     return all(channel.point(lambda v: 255 if v > SHADE else 0).getbbox() is None for channel in diff.split())
 
 
+def keep(what, value):
+    """Keeps, in checks.tsv next to the action log, what a tool told the agent: the agent's own output is
+    not in the results. Its own file, so the notes a trace is built from stay as they were. Never a text."""
+    log = os.environ.get("ECR_ACTION_LOG") or os.environ.get("ACTION_LOG")   # Android, iOS
+    if log:
+        try:
+            with open(Path(log).parent / "checks.tsv", "a", encoding="utf-8") as f:
+                f.write(f"{what}\t{value}\n")
+        except OSError:
+            pass
+
+
 def note(folder, number, picture, lines):
     """The line to print, or None. Call it before the new picture is saved in folder.
     picture: the image about to be saved; lines: the elements screen.py found on it."""
