@@ -108,17 +108,31 @@ class AskAgain(unittest.TestCase):
         jobs = yaml.safe_load((ROOT / ".github/workflows/agent-testers.yml").read_text(encoding="utf-8"))["jobs"]
         self.assertEqual(jobs["plan"]["environment"], "approve")
         before = "build-ios"
-        for name in ("build-ios-2", "build-ios-3", "build-ios-4"):
-            job = jobs[name]
-            for key in ("steps", "runs-on", "environment", "outputs", "timeout-minutes"):
-                self.assertEqual(job[key], jobs["build-ios"][key], f"{name} {key}")
-            self.assertEqual(job["needs"], ["plan", before])
-            self.assertIn("!cancelled()", job["if"])
-            self.assertIn(f"needs.{before}.result == 'cancelled'", job["if"])
-            self.assertIn(f"needs.{before}.outputs.got_mac != '1'", job["if"])
-            self.assertIn(name, jobs["ios"]["needs"])
-            self.assertIn(name, jobs["cleanup"]["needs"])   # the app build is deleted only after every try
-            before = name
+        for n in (2, 3, 4):
+            again, job = jobs[f"mac-again-{n}"], jobs[f"build-ios-{n}"]
+            for key in ("steps", "runs-on", "environment", "timeout-minutes"):
+                self.assertEqual(job[key], jobs["build-ios"][key], f"build-ios-{n} {key}")
+            self.assertEqual((again["needs"], again["env"]["LAST"]), (["plan", before], before))
+            self.assertNotIn("environment", again)   # it only reads, so it gets no secrets
+            self.assertEqual(job["needs"], ["plan", f"mac-again-{n}"])
+            self.assertIn(f"needs.mac-again-{n}.outputs.again == '1'", job["if"])
+            before = f"build-ios-{n}"
+            self.assertIn(before, jobs["ios"]["needs"])
+            self.assertIn(before, jobs["cleanup"]["needs"])   # the app build is deleted only after every try
+
+    def again(self, message):
+        with tempfile.TemporaryDirectory() as t:
+            exe(Path(t) / "gh", '#!/bin/sh\ncase "$2" in *annotations) echo "$MSG" ;; *) echo 7 ;; esac\n')
+            out = Path(t) / "out"
+            out.touch()
+            subprocess.run(["bash", str(ROOT / "scripts/mac_again.sh")], check=True, capture_output=True, env=dict(
+                os.environ, PATH=f"{t}:{os.environ['PATH']}", MSG=message, REPO="o/r", RUN="1", LAST="build-ios", GITHUB_OUTPUT=str(out)))
+            return out.read_text()
+
+    def test_only_a_missing_mac_starts_another_try(self):
+        self.assertEqual(self.again("The job was not acquired by Runner of type hosted even after multiple attempts"), "again=1\n")
+        for other in ("The operation was canceled.", "Process completed with exit code 1.", ""):
+            self.assertEqual(self.again(other), "")
 
 
 if __name__ == "__main__":
