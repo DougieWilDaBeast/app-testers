@@ -52,7 +52,7 @@ claude -p "Read $BRIEF and personas.json, then do the mission until the final re
   --tools "$AGENT_TOOLS" --allowedTools "Bash(bash scripts/ios/gesture.sh:*),Bash(python3 scripts/ios/screen.py:*),Bash(python3 scripts/ios/type.py:*),Bash(sleep:*),Bash(ls:*),Bash(mkdir:*),Read(AGENT_BRIEF.md),Read(briefs/**),Read(personas.json),Read(bug_report.md),Read(results/**),Write(./results/**),Edit(./results/**)" \
   > results/agent-output.json 2> results/agent-errors.txt
 CODE=$?
-python3 scripts/agent_status.py results/agent-output.json results/agent-errors.txt "$PERSONA" || true
+STATUS=0; python3 scripts/agent_status.py results/agent-output.json results/agent-errors.txt "$PERSONA" || STATUS=$?
 python3 scripts/count_actions.py "$ACTION_LOG" "results/$PERSONA/taps.json" "$PERSONA" || true
 if [ -n "$REC" ]; then
   kill -INT "$REC" 2>/dev/null
@@ -60,3 +60,5 @@ if [ -n "$REC" ]; then
   cat "$RUNNER_TEMP/rec.log"; ls -l "results/$PERSONA/video"
 fi
 echo "Agent finished (exit $CODE), $(ls "results/$PERSONA" | wc -l) files"
+# Red when the tester could not do its job. The later steps still keep and encrypt what there is.
+exit "${STATUS:-0}"

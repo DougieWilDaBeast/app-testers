@@ -8,6 +8,8 @@ or key, no API credit, rate limit, overloaded API, or no output.
 On GitHub Actions (GITHUB_ACTIONS=true) it adds an annotation for each problem,
 shown on the run page, and one row to the job summary. Elsewhere, like in
 scripts/collect.sh, it prints one plain line.
+Exits 3 when the tester could not do its job, so the run shows red instead of passing with
+nothing tested. Using all its turns is a normal end.
 Usage: python3 scripts/agent_status.py <agent-output.json> <agent-errors.txt> <persona>"""
 import json, os, re, sys
 
@@ -115,4 +117,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    main(sys.argv)
+    sys.exit(3 if main(sys.argv) in PROBLEMS else 0)
