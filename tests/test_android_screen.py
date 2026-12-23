@@ -76,6 +76,59 @@ class AndroidScreenElements(unittest.TestCase):
         self.assertEqual(android_screen.elements(godot, 2280, 1080), ['- field "My Academy" centre=(573,724)'])
         self.assertEqual(len(android_screen.elements(other, 2280, 1080)), 1)   # any other app keeps its fields
 
+    def test_godot_positions_are_moved_by_the_shift_the_game_reports(self):
+        def screen(name):
+            return ET.fromstring(
+                '<hierarchy><node resource-id="com.godot.game:id/godot_fragment_container" bounds="[0,0][2280,1080]">'
+                '<node class="android.view.View" content-desc="My Game" bounds="[0,0][2280,1080]">'
+                f'<node class="android.view.View" content-desc="{name}" bounds="[0,0][0,0]"/>'
+                '<node class="android.widget.ListView" bounds="[162,18][1140,102]">'
+                '<node class="android.widget.Button" content-desc="FOOTBALL" bounds="[162,18][339,102]"/></node>'
+                '<node class="android.widget.Button" content-desc="Settings" bounds="[390,681][666,768]"/>'
+                '</node></node></hierarchy>')
+        root = screen("TestersCanvas_1000000_1000000_180_0")
+        self.assertTrue(android_screen.fix_godot_canvas(root))
+        self.assertEqual(android_screen.elements(root, 2280, 1080), [
+            '- text "My Game" centre=(1140,540)', '- button "FOOTBALL" centre=(430,60)', '- button "Settings" centre=(708,724)'])
+        root = screen("TestersCanvas_1500000_1500000_300_40")
+        android_screen.fix_godot_canvas(root)
+        self.assertIn('- button "FOOTBALL" centre=(675,130)', android_screen.elements(root, 2280, 1080))
+        for same in ("TestersCanvas_1000000_1000000_0_0", "GameState"):
+            root = screen(same)
+            self.assertFalse(android_screen.fix_godot_canvas(root))
+            self.assertIn('- button "Settings" centre=(528,724)', android_screen.elements(root, 2280, 1080))
+
+    def read(self, answers):
+        """read_tree() against a phone whose lists come from answers, one per dump (None: uiautomator gives up)."""
+        phone, calls = {"file": "<hierarchy><node text='the screen before'/></hierarchy>"}, []
+
+        def adb(*a, raw=False):
+            calls.append(a)
+            if a[1] == "rm":
+                phone["file"] = ""
+            elif a[1:3] == ("uiautomator", "dump"):
+                phone["file"] = answers.pop(0) or phone["file"]
+            return phone["file"] if a[0] == "exec-out" else ""
+
+        real, android_screen.adb = android_screen.adb, adb
+        self.addCleanup(setattr, android_screen, "adb", real)
+        return android_screen.read_tree(pause=0)
+
+    def test_a_failed_list_is_never_the_last_one(self):
+        self.assertEqual(self.read([None]), (None, ""))
+
+    def test_a_godot_list_that_is_still_waking_up_is_asked_for_again(self):
+        def godot(name):
+            return ('<hierarchy><node resource-id="com.godot.game:id/godot_fragment_container">'
+                    f'<node content-desc="{name}"/></node></hierarchy>')
+        answers = [godot(""), godot("Godot Engine"), godot("My Game"), "unused"]
+        self.assertIn("My Game", self.read(answers)[1])
+        self.assertEqual(answers, ["unused"])
+        self.assertTrue(android_screen.godot_blank(self.read([godot("")] * 3)[0]))   # it stops asking
+        answers = ["<hierarchy><node/></hierarchy>", "unused"]
+        self.read(answers)
+        self.assertEqual(answers, ["unused"])   # any other app is asked once
+
     def test_negative_left_bounds_are_not_parsed_as_positive(self):
         xml = '<hierarchy><node clickable="true" text="Off Left" bounds="[-900,400][-100,600]"/></hierarchy>'
         self.assertEqual(android_screen.elements(ET.fromstring(xml), 1080, 2400), [])

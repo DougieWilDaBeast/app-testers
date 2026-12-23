@@ -132,7 +132,7 @@ EOF
 
 # 6. Godot 4.8 and later can list the buttons and texts on the screen by name, which screen.py then
 # prints. By default it does so only while a screen reader runs, so test builds turn it on for good.
-# godot_names.gd corrects the positions of a game that shifts its canvas. A repeated section in
+# godot_names.gd tells screen.py how far the game shifts its canvas, so the positions come out right. A repeated section in
 # project.godot adds to the first one.
 if [ "$(printf '%s\n' 4.8 "$MINOR" | sort -V | head -1)" = 4.8 ]; then
   cp "$HERE/godot_names.gd" testers_godot_names.gd
@@ -141,7 +141,7 @@ if [ "$(printf '%s\n' 4.8 "$MINOR" | sort -V | head -1)" = 4.8 ]; then
 [accessibility]
 
 general/accessibility_support=1
-general/updates_per_second=10
+general/updates_per_second=1
 
 [autoload]
 

@@ -104,7 +104,11 @@ change Godot's text. Secrets: `APP_REPO_PROVINGGROUND` =
 **Button names (23 Dec 2026).** From Godot 4.8, test builds list the buttons and texts on the screen by
 name, so `screen.py` prints them like any other app's. The build turns on Godot's accessibility support
 (`accessibility/general/accessibility_support=1`; by default it only works while a screen reader runs) and
-adds `scripts/build/godot_names.gd`, which corrects the positions of a game that shifts its canvas: without
-it, on a 2280x1080 phone, a tap on "Settings" opened "The 300". Both go into the throwaway checkout, never
-into the game. What still needs the picture: controls the game draws itself (listed without a name, or
-not at all), layers that don't follow the viewport, and everything in Godot 4.7 and older.
+adds `scripts/build/godot_names.gd`, which reports how far the game shifts its canvas. `screen.py` moves
+the positions by that much: without it, on a 2280x1080 phone, a tap on "Settings" opened "The 300". Both
+go into the throwaway checkout, never into the game.
+
+What still needs the picture: controls the game draws itself (listed without a name, or not at all),
+layers that don't follow the viewport, a screen that prints `NO ELEMENT LIST` (still loading, or never
+still), and everything in Godot 4.7 and older. A crash that mentions `accesskit` comes from the list, not
+from the game: check it on a build without the setting before you log it.
