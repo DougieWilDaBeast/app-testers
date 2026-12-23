@@ -86,7 +86,9 @@ class Output(unittest.TestCase):
             full_env["GITHUB_STEP_SUMMARY"] = str(summary)
         proc = subprocess.run([sys.executable, str(ROOT / "scripts" / "agent_status.py"),
                                str(d / "o.json"), str(d / "e.txt"), "anna"],
-                              capture_output=True, text=True, env=full_env, check=True)
+                              capture_output=True, text=True, env=full_env)
+        self.assertIn(proc.returncode, (0, 3), proc.stderr)
+        self.code = proc.returncode
         return proc.stdout, summary.read_text(encoding="utf-8") if summary.exists() else ""
 
     def test_actions_annotation_and_summary_without_the_report(self):
@@ -113,6 +115,14 @@ class Output(unittest.TestCase):
         out, _ = self.run_script({"subtype": "success", "is_error": True, "result": "Credit balance is too low"})
         self.assertEqual(out.strip(), "WARNING: anna: found no API credit")
 
+    def test_a_tester_that_could_not_work_ends_red_and_one_that_did_ends_green(self):
+        for output, code in (({"subtype": "success", "is_error": True, "result": "Credit balance is too low"}, 3),
+                             ({"subtype": "success", "is_error": True, "result": "Invalid API key"}, 3),
+                             ({}, 3), ({"subtype": "error_max_turns"}, 0), ({"subtype": "success", "is_error": False}, 0)):
+            with self.subTest(output=output):
+                self.run_script(output)
+                self.assertEqual(self.code, code)
+
     def test_annotation_titles_have_no_reserved_characters(self):
         for level, title, _ in agent_status.PROBLEMS.values():
             self.assertIn(level, ("warning", "error"))
@@ -124,6 +134,20 @@ class Wiring(unittest.TestCase):
         for f in ("scripts/ios/run_agent.sh", "scripts/android/run_agent.sh", "scripts/collect.sh"):
             with self.subTest(f=f):
                 self.assertIn("agent_status.py", (ROOT / f).read_text(encoding="utf-8"))
+
+    def test_every_platform_passes_the_result_on(self):
+        call = 'STATUS=0; python3 scripts/agent_status.py results/agent-output.json results/agent-errors.txt "$PERSONA" || STATUS=$?'
+        for f in ("ios", "android", "web"):
+            with self.subTest(f=f):
+                text = (ROOT / f"scripts/{f}/run_agent.sh").read_text(encoding="utf-8")
+                self.assertIn(call, text)
+                self.assertEqual(text.rstrip().splitlines()[-1], 'exit "${STATUS:-0}"')
+
+    def test_no_checkout_leaves_a_token_behind(self):
+        text = (ROOT / ".github/workflows/agent-testers.yml").read_text(encoding="utf-8")
+        steps = text.split("uses: actions/checkout@")[1:]
+        for step in steps:
+            self.assertIn("persist-credentials: false", step.split("\n      - ")[0])
 
 
 if __name__ == "__main__":

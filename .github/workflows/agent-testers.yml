@@ -112,6 +112,7 @@ jobs:
       web: ${{ steps.m.outputs.web }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }   # no token in .git/config: this job only reads its own files
       - name: Check setup
         run: |
           test -s results_public.pem || { echo "::error::results_public.pem is missing: run ./setup.sh first"; exit 1; }
@@ -149,6 +150,7 @@ jobs:
       apk_sha256: ${{ steps.built.outputs.apk_sha256 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }   # no token in .git/config: the app's build runs other people's install scripts
       - name: Check the app's secrets exist
         if: inputs.app != 'demo'
         env:
@@ -727,6 +729,10 @@ jobs:
           REPO: ${{ github.repository }}
           RUN: ${{ github.run_id }}
         run: |
-          for id in $(gh api "repos/$REPO/actions/runs/$RUN/artifacts?per_page=100" -q '.artifacts[] | select(.name | test("^app-")) | .id'); do
-            gh api -X DELETE "repos/$REPO/actions/artifacts/$id" >/dev/null && echo "deleted artifact $id"
+          # A list that can't be read, or a build that can't be deleted, turns this job red (they expire after a day)
+          ids=$(gh api "repos/$REPO/actions/runs/$RUN/artifacts?per_page=100" -q '.artifacts[] | select(.name | test("^app-")) | .id')
+          left=0
+          for id in $ids; do
+            if gh api -X DELETE "repos/$REPO/actions/artifacts/$id" >/dev/null; then echo "deleted artifact $id"; else left=1; fi
           done
+          exit $left

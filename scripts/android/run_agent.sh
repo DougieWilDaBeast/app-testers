@@ -132,7 +132,7 @@ map_agent() {
     --model "$model" --max-turns 200 --output-format json --tools "$AGENT_TOOLS" --allowedTools "$ALLOWED" \
     > results/agent-output.json 2> results/agent-errors.txt
   CODE=$?
-  python3 scripts/agent_status.py results/agent-output.json results/agent-errors.txt "$PERSONA" || true
+  STATUS=0; python3 scripts/agent_status.py results/agent-output.json results/agent-errors.txt "$PERSONA" || STATUS=$?
   python3 scripts/ecr_trace.py "$dir" --persona "$PERSONA" --app-id "$APP_ID" --agent-output results/agent-output.json || true
 }
 case "${MAP:-none}" in
@@ -179,7 +179,7 @@ case "${MAP:-none}" in
       kill "$INT" 2>/dev/null; adb emu gsm cancel 5550142 >/dev/null 2>&1
       echo "Interruptions sent: $(cut -d' ' -f1 "results/$PERSONA/interruptions.txt" 2>/dev/null | tr '\n' ' ')"
     fi
-    python3 scripts/agent_status.py results/agent-output.json results/agent-errors.txt "$PERSONA" || true
+    STATUS=0; python3 scripts/agent_status.py results/agent-output.json results/agent-errors.txt "$PERSONA" || STATUS=$?
     python3 scripts/count_actions.py "$ECR_ACTION_LOG" "results/$PERSONA/taps.json" "$PERSONA" || true
     python3 scripts/ecr_trace.py "results/$PERSONA" --persona "$PERSONA" --app-id "$APP_ID" --agent-output results/agent-output.json || true   # never fails the run
     # When traces are kept for this persona and app (traces/<app>/<persona>/): did the agent reach their last screen?
@@ -198,3 +198,5 @@ if [ "${REPLAY_PATH:-false}" = true ]; then
   done
 fi
 echo "Agent finished (exit $CODE), $(find "results/$PERSONA" -type f | wc -l) files"
+# Red when the tester could not do its job. The later steps still keep and encrypt what there is.
+exit "${STATUS:-0}"
