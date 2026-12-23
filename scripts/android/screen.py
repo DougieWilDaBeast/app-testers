@@ -31,6 +31,19 @@ def parse_tree(xml):
     return (root, body) if root is not None else (None, "")
 
 
+def drop_godot_input(root):
+    """Takes out the hidden box Godot types through: it covers the top of every screen and has no name.
+    The game's own fields are never clickable in Godot's list; this one always is."""
+    for top in root.iter("node"):
+        if not top.get("resource-id", "").endswith(":id/godot_fragment_container"):
+            continue
+        for parent in list(top.iter("node")):
+            for n in list(parent):
+                if n.get("class", "").endswith("EditText") and n.get("clickable") == "true" \
+                        and n.get("bounds", "").startswith("[0,0]"):
+                    parent.remove(n)
+
+
 def elements(root, w, h):
     """Visible elements of a uiautomator tree, one formatted line each, in real screen pixels."""
     out = []
@@ -47,7 +60,9 @@ def elements(root, w, h):
         cx, cy = (x1 + x2) // 2, (y1 + y2) // 2
         if not (0 <= cx <= w and 0 <= cy <= h):
             continue
-        kind = "field" if edit else ("button" if n.get("clickable") == "true" else "text")
+        # Godot names its buttons but never marks them clickable, so the class counts too
+        button = n.get("clickable") == "true" or n.get("class", "").endswith(".Button")
+        kind = "field" if edit else ("button" if button else "text")
         out.append(f'- {kind} "{(text or desc)[:70]}" centre=({cx},{cy})')
     return out
 
@@ -70,6 +85,7 @@ def main(argv=None):
     root, saved_xml = parse_tree(xml)
     if root is None:
         root = ET.Element("hierarchy")
+    drop_godot_input(root)
     try:  # kept for scripts/ecr_trace.py, which turns the taps of this run into a replayable trace
         (out / f"{nn}.xml").write_text(saved_xml, encoding="utf-8")
         log = os.environ.get("ECR_ACTION_LOG")

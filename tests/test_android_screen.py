@@ -56,6 +56,26 @@ class AndroidScreenElements(unittest.TestCase):
             '- button "Continue" centre=(540,1880)',
         ])
 
+    def test_godot_buttons_are_buttons_though_never_clickable(self):
+        # As Godot 4.8 gives them with accessibility_support=1 (The Proving Ground's title screen)
+        xml = ('<hierarchy><node class="android.view.View" clickable="false" content-desc="Sound0" bounds="[0,0][0,0]"/>'
+               '<node class="android.widget.Button" clickable="false" content-desc="Settings" bounds="[570,681][846,768]"/>'
+               '<node class="android.widget.TextView" clickable="false" content-desc="PROSPECTS" bounds="[282,930][450,964]"/>'
+               '</hierarchy>')
+        self.assertEqual(android_screen.elements(ET.fromstring(xml), 2280, 1080), [
+            '- button "Settings" centre=(708,724)', '- text "PROSPECTS" centre=(366,947)'])
+
+    def test_godots_hidden_typing_box_is_left_out(self):
+        box = '<node class="android.widget.EditText" clickable="true" text="" bounds="[0,0][2280,132]"/>'
+        own = '<node class="android.widget.EditText" clickable="false" text="My Academy" bounds="[258,684][888,765]"/>'
+        godot = ET.fromstring('<hierarchy><node resource-id="com.godot.game:id/godot_fragment_container" bounds="[0,0][2280,1080]">'
+                              f'<node class="android.widget.FrameLayout" bounds="[0,0][2280,1080]">{own}{box}</node></node></hierarchy>')
+        other = ET.fromstring(f"<hierarchy><node>{box}</node></hierarchy>")
+        for root in (godot, other):
+            android_screen.drop_godot_input(root)
+        self.assertEqual(android_screen.elements(godot, 2280, 1080), ['- field "My Academy" centre=(573,724)'])
+        self.assertEqual(len(android_screen.elements(other, 2280, 1080)), 1)   # any other app keeps its fields
+
     def test_negative_left_bounds_are_not_parsed_as_positive(self):
         xml = '<hierarchy><node clickable="true" text="Off Left" bounds="[-900,400][-100,600]"/></hierarchy>'
         self.assertEqual(android_screen.elements(ET.fromstring(xml), 1080, 2400), [])

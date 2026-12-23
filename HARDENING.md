@@ -97,7 +97,14 @@ gh workflow run agent-testers.yml -f app=provingground -f app_dir=. -f framework
 ```
 
 Pass `framework=godot` by name (not `auto`): the emulator then uses `-gpu swangle_indirect`, because
-Godot's canvas shaders need more uniforms than plain SwiftShader gives. Godot draws the whole game as
-one picture, so the agents work from screenshots only: no element list, no replayable paths, and the
-phone's text size doesn't change Godot's text. Secrets: `APP_REPO_PROVINGGROUND` =
+Godot's canvas shaders need more uniforms than plain SwiftShader gives. The phone's text size doesn't
+change Godot's text. Secrets: `APP_REPO_PROVINGGROUND` =
 `douglas-brothers-projects/the-proving-grounds`, and `SOURCE_REPO_TOKEN` must be able to read it.
+
+**Button names (23 Dec 2026).** From Godot 4.8, test builds list the buttons and texts on the screen by
+name, so `screen.py` prints them like any other app's. The build turns on Godot's accessibility support
+(`accessibility/general/accessibility_support=1`; by default it only works while a screen reader runs) and
+adds `scripts/build/godot_names.gd`, which corrects the positions of a game that shifts its canvas: without
+it, on a 2280x1080 phone, a tap on "Settings" opened "The 300". Both go into the throwaway checkout, never
+into the game. What still needs the picture: controls the game draws itself (listed without a name, or
+not at all), layers that don't follow the viewport, and everything in Godot 4.7 and older.
