@@ -97,7 +97,20 @@ gh workflow run agent-testers.yml -f app=provingground -f app_dir=. -f framework
 ```
 
 Pass `framework=godot` by name (not `auto`): the emulator then uses `-gpu swangle_indirect`, because
-Godot's canvas shaders need more uniforms than plain SwiftShader gives. Godot draws the whole game as
-one picture, so the agents work from screenshots only: no element list, no replayable paths, and the
-phone's text size doesn't change Godot's text. Secrets: `APP_REPO_PROVINGGROUND` =
+Godot's canvas shaders need more uniforms than plain SwiftShader gives. The phone's text size doesn't
+change Godot's text. Secrets: `APP_REPO_PROVINGGROUND` =
 `douglas-brothers-projects/the-proving-grounds`, and `SOURCE_REPO_TOKEN` must be able to read it.
+
+**Button names (23 Dec 2026).** From Godot 4.8, test builds list the buttons and texts on the screen by
+name, so `screen.py` prints them like any other app's. The build turns on Godot's accessibility support
+(`accessibility/general/accessibility_support=1`; by default it only works while a screen reader runs) and
+adds `scripts/build/godot_names.gd`, which reports how far the game shifts its canvas. `screen.py` moves
+the positions by that much: without it, on a 2280x1080 phone, a tap on "Settings" opened "The 300". Both
+go into the throwaway checkout, never into the game.
+
+What still needs the picture: controls the game draws itself (listed without a name, or not at all),
+things added to a screen that is already up (the "Set up my facility" button on the intro's last page is
+not listed in any of three looks, though it works; why is not known, so `screen.py` says the list can miss things),
+layers that don't follow the viewport, a screen that prints `NO ELEMENT LIST` (still loading, or never
+still), and everything in Godot 4.7 and older. A crash that mentions `accesskit` comes from the list, not
+from the game: check it on a build without the setting before you log it.

@@ -5,7 +5,7 @@ with its centre in REAL screen pixels, ready for `adb shell input tap X Y`.
 Also prints crashes logged since the previous call, and an accessibility check
 (controls with no name, touch targets under 48 dp) when the screen fails it, and
 says when nothing changed since the previous call (scripts/same_screen.py)."""
-import io, os, re, subprocess, sys
+import io, os, re, subprocess, sys, time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -31,6 +31,72 @@ def parse_tree(xml):
     return (root, body) if root is not None else (None, "")
 
 
+def godot_blank(root):
+    """True for a Godot screen that lists nothing yet. Godot only starts its list when first asked, and answers
+    with an empty window called "Godot Engine" until it is ready."""
+    for top in root.iter("node"):
+        if top.get("resource-id", "").endswith(":id/godot_fragment_container"):
+            return not any(n.get("content-desc") not in (None, "", "Godot Engine") for n in top.iter("node"))
+    return False
+
+
+def is_godot(root):
+    return any(n.get("resource-id", "").endswith(":id/godot_fragment_container") for n in root.iter("node"))
+
+
+def read_tree(tries=3, pause=2):
+    """The screen's element tree and its XML; (None, "") when uiautomator gave none."""
+    for left in range(tries - 1, -1, -1):
+        # The last list is deleted first: on a screen that never stops moving uiautomator gives up, and the
+        # buttons of the screen before would be printed as if they were on this one
+        adb("shell", "rm", "-f", "/data/local/tmp/ui.xml")
+        adb("shell", "uiautomator", "dump", "/data/local/tmp/ui.xml")
+        root, xml = parse_tree(adb("exec-out", "cat", "/data/local/tmp/ui.xml"))
+        if root is None or not godot_blank(root) or not left:
+            return root, xml
+        time.sleep(pause)
+
+
+def drop_godot_input(root):
+    """Takes out the hidden box Godot types through: it covers the top of every screen and has no name.
+    The game's own fields are never clickable in Godot's list; this one always is."""
+    for top in root.iter("node"):
+        if not top.get("resource-id", "").endswith(":id/godot_fragment_container"):
+            continue
+        for parent in list(top.iter("node")):
+            for n in list(parent):
+                if n.get("class", "").endswith("EditText") and n.get("clickable") == "true" \
+                        and n.get("bounds", "").startswith("[0,0]"):
+                    parent.remove(n)
+
+
+def fix_godot_canvas(root):
+    """Moves a Godot game's elements to where they are drawn, by the shift that scripts/build/godot_names.gd
+    gives as an element's name. True when something moved."""
+    for top in root.iter("node"):
+        if not top.get("resource-id", "").endswith(":id/godot_fragment_container"):
+            continue
+        for n in top.iter("node"):
+            m = re.fullmatch(r"TestersCanvas_(\d+)_(\d+)_(-?\d+)_(-?\d+)", n.get("content-desc", ""))
+            if m:
+                break
+        else:
+            return False
+        sx, sy, dx, dy = int(m[1]) / 1e6, int(m[2]) / 1e6, int(m[3]), int(m[4])
+        if (sx, sy, dx, dy) == (1, 1, 0, 0):
+            return False
+        for window in top.iter("node"):   # what is under Godot's window; the window itself is the whole screen
+            if m[0] in [c.get("content-desc") for c in window]:
+                for n in window.iter("node"):
+                    b = re.findall(r"-?\d+", n.get("bounds", ""))
+                    if n is not window and len(b) == 4:
+                        x1, y1, x2, y2 = map(int, b)
+                        n.set("bounds", f"[{round(x1 * sx + dx)},{round(y1 * sy + dy)}]"
+                                        f"[{round(x2 * sx + dx)},{round(y2 * sy + dy)}]")
+                return True
+    return False
+
+
 def elements(root, w, h):
     """Visible elements of a uiautomator tree, one formatted line each, in real screen pixels."""
     out = []
@@ -47,7 +113,9 @@ def elements(root, w, h):
         cx, cy = (x1 + x2) // 2, (y1 + y2) // 2
         if not (0 <= cx <= w and 0 <= cy <= h):
             continue
-        kind = "field" if edit else ("button" if n.get("clickable") == "true" else "text")
+        # Godot names its buttons but never marks them clickable, so the class counts too
+        button = n.get("clickable") == "true" or n.get("class", "").endswith(".Button")
+        kind = "field" if edit else ("button" if button else "text")
         out.append(f'- {kind} "{(text or desc)[:70]}" centre=({cx},{cy})')
     return out
 
@@ -65,11 +133,14 @@ def main(argv=None):
     half = img.resize((w // 2, h // 2))
     print(f"screenshot: {out}/{nn}.png (screen {w}x{h}; image is half size: multiply positions read on it by 2)")
     # Out of the shared storage: the app could show it in a file picker, and a path that picks it would not replay
-    adb("shell", "uiautomator", "dump", "/data/local/tmp/ui.xml")
-    xml = adb("exec-out", "cat", "/data/local/tmp/ui.xml")
-    root, saved_xml = parse_tree(xml)
+    root, saved_xml = read_tree()
+    if root is None or godot_blank(root):
+        print("NO ELEMENT LIST this time (still loading, or never still): read positions off the picture.")
     if root is None:
         root = ET.Element("hierarchy")
+    drop_godot_input(root)
+    if fix_godot_canvas(root):
+        saved_xml = ET.tostring(root, encoding="unicode")
     try:  # kept for scripts/ecr_trace.py, which turns the taps of this run into a replayable trace
         (out / f"{nn}.xml").write_text(saved_xml, encoding="utf-8")
         log = os.environ.get("ECR_ACTION_LOG")
@@ -89,6 +160,9 @@ def main(argv=None):
         same_screen.keep("same screen", nn)
     for line in lines:
         print(line)
+    if lines and is_godot(root):
+        print("This is a Godot game: the list can miss buttons that came up after the screen opened. "
+              "If the picture shows one that is not listed, tap it by the picture; it is not a bug.")
     try:
         memo = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "density_dpi"
         if not memo.exists():

@@ -8,6 +8,7 @@
 # it adds its own throwaway "Testers Android" preset (plain APK, no Gradle, x86_64 only) and signs
 # with a debug key made on the spot. Nothing is committed back.
 set -euo pipefail
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 [ -f project.godot ] || { echo "No project.godot in $(pwd)" >&2; exit 1; }
 
@@ -67,7 +68,14 @@ cp "$GH/$GODOT_VERSION/android_debug.apk" "$TDIR/android_release.apk"
 SDK=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
 [ -n "$SDK" ] && [ -d "$SDK" ] || { echo "No Android SDK (set ANDROID_HOME)" >&2; exit 1; }
 JH=${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")}
-MINOR=$(echo "$GODOT_VERSION" | cut -d. -f1-2)
+MINOR=$(echo "$GODOT_VERSION" | cut -d- -f1 | cut -d. -f1-2)
+# Godot 4.8 stops without exactly these two packages; the runner may not have them
+if [ "$MINOR" = 4.8 ]; then
+  SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+  if [ -x "$SM" ] && ! { [ -d "$SDK/build-tools/36.1.0" ] && [ -d "$SDK/platforms/android-36" ]; }; then
+    "$SM" "build-tools;36.1.0" "platforms;android-36" < /dev/null >/dev/null || echo "Could not add the Android SDK packages Godot 4.8 needs" >&2
+  fi
+fi
 ES="$HOME/.config/godot/editor_settings-$MINOR.tres"
 mkdir -p "$(dirname "$ES")"
 cat > "$ES" <<EOF
@@ -122,7 +130,26 @@ permissions/record_audio=false
 screen/immersive_mode=true
 EOF
 
-# 6. Import, then export
+# 6. Godot 4.8 and later can list the buttons and texts on the screen by name, which screen.py then
+# prints. By default it does so only while a screen reader runs, so test builds turn it on for good.
+# godot_names.gd tells screen.py how far the game shifts its canvas, so the positions come out right. A repeated section in
+# project.godot adds to the first one.
+if [ "$(printf '%s\n' 4.8 "$MINOR" | sort -V | head -1)" = 4.8 ]; then
+  cp "$HERE/godot_names.gd" testers_godot_names.gd
+  cat >> project.godot <<EOF
+
+[accessibility]
+
+general/accessibility_support=1
+general/updates_per_second=1
+
+[autoload]
+
+TestersGodotNames="*res://testers_godot_names.gd"
+EOF
+fi
+
+# 7. Import, then export
 mkdir -p build/testers
 "$GODOT" --headless --path . --import >/dev/null 2>&1 || true
 "$GODOT" --headless --path . --export-debug "Testers Android" build/testers/app.apk
