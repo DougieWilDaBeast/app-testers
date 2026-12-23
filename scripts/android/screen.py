@@ -40,6 +40,10 @@ def godot_blank(root):
     return False
 
 
+def is_godot(root):
+    return any(n.get("resource-id", "").endswith(":id/godot_fragment_container") for n in root.iter("node"))
+
+
 def read_tree(tries=3, pause=2):
     """The screen's element tree and its XML; (None, "") when uiautomator gave none."""
     for left in range(tries - 1, -1, -1):
@@ -156,6 +160,9 @@ def main(argv=None):
         same_screen.keep("same screen", nn)
     for line in lines:
         print(line)
+    if lines and is_godot(root):
+        print("This is a Godot game: the list can miss buttons that came up after the screen opened. "
+              "If the picture shows one that is not listed, tap it by the picture; it is not a bug.")
     try:
         memo = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "density_dpi"
         if not memo.exists():

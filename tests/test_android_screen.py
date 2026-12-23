@@ -20,6 +20,10 @@ try:
 except ImportError:
     HAS_PIL = False
 
+GODOT_XML = """<hierarchy><node resource-id="com.godot.game:id/godot_fragment_container" bounds="[0,0][1080,2400]">
+  <node content-desc="Game" bounds="[0,0][1080,2400]">
+    <node class="android.widget.Button" content-desc="Note" bounds="[100,100][300,200]" /></node></node></hierarchy>"""
+
 SAMPLE_XML = """<hierarchy rotation="0">
   <node class="android.widget.Button" clickable="true" text="Hidden Left Card" bounds="[-900,400][-100,600]" />
   <node class="android.widget.Button" clickable="true" text="Partial Card" bounds="[-200,700][400,900]" />
@@ -158,6 +162,27 @@ class AndroidScreenElements(unittest.TestCase):
         )
 
     @unittest.skipUnless(HAS_PIL, "Pillow is not installed")
+    def test_cli_says_a_godot_list_can_miss_things(self):
+        self.run_cli(GODOT_XML, lambda out: self.assertIn("the list can miss buttons", out))
+        self.run_cli(SAMPLE_XML, lambda out: self.assertNotIn("the list can miss buttons", out))
+
+    def run_cli(self, xml, check):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            adb_bin = tmp / "adb"
+            adb_bin.write_text(FAKE_ADB, encoding="utf-8")
+            adb_bin.chmod(0o755)
+            Image.new("RGB", (1080, 2400)).save(tmp / "in.png")
+            (tmp / "ui.xml").write_text(xml, encoding="utf-8")
+            env = dict(os.environ, PATH=f"{tmp}:{os.environ['PATH']}", RUNNER_TEMP=str(tmp),
+                       FAKE_PNG=str(tmp / "in.png"), FAKE_XML=str(tmp / "ui.xml"))
+            env.pop("COLOR_FILTER", None)
+            env.pop("ECR_ACTION_LOG", None)
+            done = subprocess.run([sys.executable, str(ROOT / "scripts/android/screen.py"), str(tmp / "out"), "01"],
+                                  cwd=ROOT, env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            check(done.stdout)
+
     def test_cli_with_stub_adb(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)

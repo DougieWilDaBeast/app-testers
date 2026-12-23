@@ -109,6 +109,8 @@ the positions by that much: without it, on a 2280x1080 phone, a tap on "Settings
 go into the throwaway checkout, never into the game.
 
 What still needs the picture: controls the game draws itself (listed without a name, or not at all),
+things added to a screen that is already up (the "Set up my facility" button on the intro's last page is
+not listed in any of three looks, though it works; why is not known, so `screen.py` says the list can miss things),
 layers that don't follow the viewport, a screen that prints `NO ELEMENT LIST` (still loading, or never
 still), and everything in Godot 4.7 and older. A crash that mentions `accesskit` comes from the list, not
 from the game: check it on a build without the setting before you log it.
