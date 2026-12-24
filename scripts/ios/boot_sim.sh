@@ -19,4 +19,5 @@ for k in KeyboardAutocapitalization KeyboardAutocorrection KeyboardPrediction Ke
 for k in DidShowContinuousPathIntroduction KeyboardDidShowProductivityTutorial DidShowGestureKeyboardIntroduction; do
   d com.apple.Preferences $k -bool YES; d com.apple.keyboard.preferences $k -bool YES
 done
+[ "$IOS_MAJOR" -lt 27 ] || bash scripts/ios/quiet_sim.sh "$UDID"   # takes effect with the restart below
 xcrun simctl shutdown "$UDID" && xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b >/dev/null

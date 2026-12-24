@@ -37,6 +37,10 @@ for i in $(seq 0 $((N - 1))); do
     fi
     echo "Using AXe $AXE"; export PATH="$RUNNER_TEMP/axe-$AXE:$PATH"
   fi
+  if ! python3 scripts/ios/wait_ready.py "$RUNNER_TEMP/axe-$AXE/axe" "$UDID"; then
+    echo "::error::$PERSONA was not started: the Simulator is too slow to be used"
+    xcrun simctl shutdown "$UDID" 2>/dev/null; xcrun simctl delete "$UDID" 2>/dev/null; continue
+  fi
   bash scripts/ios/run_agent.sh || echo "::warning::$PERSONA: the tester stopped early"
   mkdir -p "results/$PERSONA/crash"
   find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 -type f -name '*.ips' -newer "$RUNNER_TEMP/started" 2>/dev/null \

@@ -12,6 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts/ios"))
 import tap_check  # noqa: E402
+import wait_ready  # noqa: E402
 
 
 def exe(path, text):
@@ -50,6 +51,21 @@ class CreateSim(unittest.TestCase):
                 self.assertEqual((Path(t) / "screen_scale").read_text(), scale)
 
 
+class WaitReady(unittest.TestCase):
+    def wait(self, times):
+        looks = iter(times)
+        old, wait_ready.read_time = wait_ready.read_time, lambda *_: next(looks, None)
+        try:
+            return wait_ready.main("axe", "u", longest=0.3, pause=0.01)
+        finally:
+            wait_ready.read_time = old
+
+    def test_needs_two_quick_answers_in_a_row(self):
+        self.assertEqual(self.wait([None, 40, 3, None, 4, 2]), 0)
+        self.assertEqual(self.wait([3, 40] * 50), 1)
+        self.assertEqual(self.wait([]), 1)
+
+
 class TapCheck(unittest.TestCase):
     def test_finds_the_row_on_a_french_german_or_arabic_phone(self):
         frame = {"x": 0, "y": 0, "width": 10, "height": 10}
@@ -64,7 +80,7 @@ class TapCheck(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("openssl") and shutil.which("git"), "needs openssl and git")
 class WholeLoop(unittest.TestCase):
-    def run_loop(self, taps):
+    def run_loop(self, taps, too_slow=""):
         t = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, t, True)
         work, tmp, bins = t / "work", t / "tmp", t / "bin"
@@ -74,6 +90,7 @@ class WholeLoop(unittest.TestCase):
             shutil.copy(ROOT / f, work / f)
         (work / "src/private.txt").write_text("source")
         exe(work / "scripts/ios/boot_sim.sh", '#!/bin/sh\nprintf "UDID=%s\\nDEVICE=%s, iOS 27.2\\n" "u-$PERSONA" "$MODEL_NAME" > "$RUNNER_TEMP/sim.env"\n')
+        (work / "scripts/ios/wait_ready.py").write_text(f"import os, sys; sys.exit(os.environ['PERSONA'] == {too_slow!r})\n")
         (work / "scripts/ios/tap_check.py").write_text(f"import sys; sys.exit(0 if {taps!r} and {taps!r} in sys.argv[1] else 1)\n")
         # The stand-in tester notes what it can see, and tampers with a script as a bad one might
         exe(work / "scripts/ios/run_agent.sh", '#!/bin/sh\nmkdir -p "results/$PERSONA"\n'
@@ -111,6 +128,13 @@ class WholeLoop(unittest.TestCase):
             who, device, lang, seen, src, path = self.report(work, key, name)
             self.assertEqual((who, device, lang, seen.split(), src), (name, f"{phone}, iOS 27.2", locale, [name], ""))
             self.assertIn("axe-2.3.0", path.split(":")[0])   # 2.2.0 failed the tap check here
+
+    def test_a_phone_that_is_too_slow_costs_no_tester_and_stops_no_other(self):
+        work, key, out = self.run_loop("2.2.0", too_slow="clara")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("clara was not started", out.stdout)
+        self.assertEqual(self.report(work, key, "jonas")[0], "jonas")
+        self.assertFalse((work / "results.ios/clara.key.bin").exists())
 
     def test_no_tester_starts_when_nothing_can_tap(self):
         work, _, out = self.run_loop("")
