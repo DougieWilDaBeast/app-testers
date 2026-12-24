@@ -83,6 +83,8 @@ Notes for the next app or person:
 - iPhone testers often get no Mac in busy hours: GitHub's free Macs ran short on 22 Dec 2026, and a tester that waits 15 minutes is dropped. "No Mac" says nothing about the app. Start Android and iPhone as separate runs, so one doesn't hold up the other, and try iPhone again at a quieter time.
 - For testers that were dropped, start a new run. "Re-run failed jobs" can't work once the run has deleted its app build.
 - Read each persona's `goal` in `personas.json` before testing another app. Some were written for one app (`helga` is asked to burn a note), and that tester then looks for something the app doesn't have.
+- **What these testers can't tell you.** Checks on real phones on 24 Dec 2026 found things simulated ones had missed: a taller keyboard covered a text box, and speed on a long list. Before a release, also try one slow phone and one with another keyboard. Heat, battery, sounds, fingerprint, camera and speech need a real device and a person too.
+- An old phone may be 32-bit only: build it a copy with `armeabi-v7a`. The builds made here for the testers don't show that fault.
 
 ## Godot games (17 Dec 2026, The Proving Ground)
 
