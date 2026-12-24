@@ -27,7 +27,8 @@ if model != wanted:
 # screen.py needs it to turn a screenshot into screen points, which axe taps in.
 try:
     prof = Path(types[model]["bundlePath"]) / "Contents/Resources/profile.plist"
-    scale = int(plistlib.loads(prof.read_bytes())["mainScreenScale"])
+    # Xcode 27 took the scale out of the profile (run 42). Every iPad and the iPhone SE have 2, the other iPhones we use 3.
+    scale = int(plistlib.loads(prof.read_bytes()).get("mainScreenScale") or (2 if model.startswith(("iPad", "iPhone SE")) else 3))
     (Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "screen_scale").write_text(str(scale))
 except Exception as e:  # screen.py falls back to guessing from the app's frame
     print(f"Could not read the screen scale of {model}: {e}", file=sys.stderr)

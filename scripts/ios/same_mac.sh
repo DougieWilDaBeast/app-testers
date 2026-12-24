@@ -31,7 +31,10 @@ for i in $(seq 0 $((N - 1))); do
       if python3 scripts/ios/tap_check.py "$RUNNER_TEMP/axe-$v/axe" "$UDID"; then AXE=$v; break; fi
       echo "AXe $v doesn't tap on $DEVICE"
     done
-    [ -n "$AXE" ] || { echo "::error::No version of AXe can tap on $DEVICE: no tester was started"; exit 1; }
+    if [ -z "$AXE" ]; then   # no model credit spent; the next tester's phone may do better
+      echo "::error::No version of AXe can tap on $DEVICE: $PERSONA was not started"
+      xcrun simctl shutdown "$UDID" 2>/dev/null; xcrun simctl delete "$UDID" 2>/dev/null; continue
+    fi
     echo "Using AXe $AXE"; export PATH="$RUNNER_TEMP/axe-$AXE:$PATH"
   fi
   bash scripts/ios/run_agent.sh || echo "::warning::$PERSONA: the tester stopped early"
