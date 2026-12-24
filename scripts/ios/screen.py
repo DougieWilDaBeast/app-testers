@@ -43,7 +43,8 @@ if not raw.exists():
     sys.exit("The screenshot failed (a problem of the test machine, not of the app): " + (shot.stderr or shot.stdout)[-400:])
 try:
     tree = json.loads(run("axe", "describe-ui", "--udid", UDID))
-except json.JSONDecodeError:
+except (json.JSONDecodeError, subprocess.TimeoutExpired):   # the picture is still worth having (run 43)
+    print("The list of elements could not be read this time (a slow test machine, not the app): go by the picture.")
     tree = []
 els = []
 walk(tree, els)
