@@ -35,7 +35,27 @@ class CreateSim(unittest.TestCase):
                 self.assertIn(f"UDID=com.apple.CoreSimulator.SimRuntime.{runtime}\n", out.stdout)
 
 
+    def test_knows_the_screen_scale_when_xcode_27_leaves_it_out(self):
+        import plistlib
+        for model, scale in (("iPhone 17e", "3"), ("iPad Air 11-inch (M4)", "2")):
+            with tempfile.TemporaryDirectory() as t:
+                res = Path(t) / "dev/Contents/Resources"
+                res.mkdir(parents=True)
+                (res / "profile.plist").write_bytes(plistlib.dumps({"modelIdentifier": "x"}))
+                listing = {"devicetypes": [], "runtimes": [{"identifier": "a.SimRuntime.iOS-27-2", "version": "27.2", "isAvailable": True,
+                           "supportedDeviceTypes": [{"name": model, "identifier": "t", "bundlePath": f"{t}/dev"}]}]}
+                exe(Path(t) / "xcrun", "#!/bin/sh\nif [ \"$2\" = list ]; then cat <<'J'\n" + json.dumps(listing) + "\nJ\nelse echo U; fi\n")
+                subprocess.run([sys.executable, str(ROOT / "scripts/ios/create_sim.py"), model, "27"], capture_output=True, check=True,
+                               env=dict(os.environ, PATH=f"{t}:{os.environ['PATH']}", RUNNER_TEMP=t))
+                self.assertEqual((Path(t) / "screen_scale").read_text(), scale)
+
+
 class TapCheck(unittest.TestCase):
+    def test_finds_the_row_on_a_french_german_or_arabic_phone(self):
+        frame = {"x": 0, "y": 0, "width": 10, "height": 10}
+        for row in ({"AXLabel": "Général"}, {"AXLabel": "Allgemein"}, {"AXLabel": "عام"}, {"AXLabel": "?", "AXUniqueId": "com.apple.settings.general"}):
+            self.assertEqual(tap_check.find([{**row, "frame": frame}]), (5, 5))
+
     def test_finds_a_row_deep_in_the_tree_and_nothing_when_it_is_missing(self):
         tree = [{"frame": {}, "children": [{"AXLabel": "General", "frame": {"x": 10, "y": 100, "width": 200, "height": 40}}]}]
         self.assertEqual(tap_check.find(tree), (110, 120))
@@ -95,7 +115,8 @@ class WholeLoop(unittest.TestCase):
     def test_no_tester_starts_when_nothing_can_tap(self):
         work, _, out = self.run_loop("")
         self.assertNotEqual(out.returncode, 0)
-        self.assertIn("no tester was started", out.stdout)
+        self.assertIn("clara was not started", out.stdout)
+        self.assertIn("jonas was not started", out.stdout)   # each phone gets its chance
         self.assertEqual(list((work / "results.ios").iterdir()), [])
 
 
