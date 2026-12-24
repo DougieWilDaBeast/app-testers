@@ -84,6 +84,7 @@ Notes for the next app or person:
 - For testers that were dropped, start a new run. "Re-run failed jobs" can't work once the run has deleted its app build.
 - Read each persona's `goal` in `personas.json` before testing another app. Some were written for one app (`helga` is asked to burn a note), and that tester then looks for something the app doesn't have.
 - **What these testers can't tell you.** Checks on real phones on 24 Dec 2026 found things simulated ones had missed: a taller keyboard covered a text box, and speed on a long list. Before a release, also try one slow phone and one with another keyboard. Heat, battery, sounds, fingerprint, camera and speech need a real device and a person too.
+- **Own graphics code (shaders) needs a real iPad or iPhone.** On 24 Dec 2026 a real iPad refused a shader that Android phones and an iOS 18 Simulator had drawn without trouble: the picture was simply missing. A newer iPhone, whose screen shows a wider range of colours (P3), drew the corrected one scrambled while the iPad was right. When a tester reports a missing or black picture on iOS 27, do not put it down to the Simulator: that report was the same fault. Look for "Compiler failed to build request" in the log.
 - An old phone may be 32-bit only: build it a copy with `armeabi-v7a`. The builds made here for the testers don't show that fault.
 
 ## Godot games (17 Dec 2026, The Proving Ground)
