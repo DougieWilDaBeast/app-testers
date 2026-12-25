@@ -33,6 +33,9 @@ BID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist" 2
 if [ -n "$BID" ] && [ "$BID" != "$APP_ID" ]; then echo "Bundle id read from the app (differs from app_id)"; APP_ID=$BID; fi
 export APP_ID
 case "$APP_ID" in ""|*[!A-Za-z0-9._-]*) echo "::error::invalid bundle id from the app or app_id: refusing to launch it"; exit 1 ;; esac
+# The app's own errors, kept in results/ (encrypted). A shader that Apple's compiler refuses shows only here (run 44).
+bash scripts/ios/app_log.sh "$UDID" "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist" 2>/dev/null)" "$RUNNER_TEMP/app_errors.log" &
+LOG=$!; sleep 2
 xcrun simctl launch "$UDID" "$APP_ID"; sleep 8
 # First capture stores the screen width in points for gesture.sh
 python3 scripts/ios/screen.py "$RUNNER_TEMP/warmup" 00 >/dev/null 2>&1 || true
@@ -54,6 +57,7 @@ claude -p "Read $BRIEF and personas.json, then do the mission until the final re
 CODE=$?
 STATUS=0; python3 scripts/agent_status.py results/agent-output.json results/agent-errors.txt "$PERSONA" || STATUS=$?
 python3 scripts/count_actions.py "$ACTION_LOG" "results/$PERSONA/taps.json" "$PERSONA" || true
+kill "$LOG" 2>/dev/null; wait "$LOG" 2>/dev/null; mv "$RUNNER_TEMP/app_errors.log" "results/$PERSONA/" 2>/dev/null
 if [ -n "$REC" ]; then
   kill -INT "$REC" 2>/dev/null
   for _ in $(seq 1 30); do kill -0 "$REC" 2>/dev/null || break; sleep 1; done
