@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -64,6 +65,28 @@ class WaitReady(unittest.TestCase):
         self.assertEqual(self.wait([None, 40, 3, None, 4, 2]), 0)
         self.assertEqual(self.wait([3, 40] * 50), 1)
         self.assertEqual(self.wait([]), 1)
+
+
+class AppLog(unittest.TestCase):
+    def keep(self, name):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            exe(t / "xcrun", f'#!/bin/sh\necho "$@" > {t}/args\necho "Compiler failed to build request"\nexec sleep 30\n')
+            p = subprocess.Popen(["bash", str(ROOT / "scripts/ios/app_log.sh"), "U", name, str(t / "log")],
+                                 env=dict(os.environ, PATH=f"{t}:{os.environ['PATH']}"), stdout=subprocess.PIPE)
+            time.sleep(1)
+            p.terminate()
+            out = p.communicate(timeout=5)[0]
+            return out, (t / "log").read_text(), (t / "args").read_text()
+
+    def test_keeps_the_apps_errors_in_the_file_only_and_stops_when_told(self):
+        out, log, args = self.keep("Burnpage")
+        self.assertEqual(out, b"")
+        self.assertIn("Compiler failed to build request", log)
+        self.assertIn('process == "Burnpage"', args)
+
+    def test_a_strange_app_name_never_reaches_the_filter(self):
+        self.assertNotIn("process ==", self.keep('x" OR 1')[2])
 
 
 class TapCheck(unittest.TestCase):
