@@ -39,7 +39,10 @@ def labels(tree):
 
 def main(axe, udid):
     def run(*a):
-        return subprocess.run(a, capture_output=True, text=True, timeout=90)
+        try:
+            return subprocess.run(a, capture_output=True, text=True, timeout=100)
+        except subprocess.TimeoutExpired:   # one slow answer is a failed try, not the end (run 45)
+            return subprocess.CompletedProcess(a, 1, "", "no answer within 100 s")
 
     def look():
         out = run(axe, "describe-ui", "--udid", udid)

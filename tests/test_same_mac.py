@@ -9,6 +9,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts/ios"))
@@ -53,18 +54,34 @@ class CreateSim(unittest.TestCase):
 
 
 class WaitReady(unittest.TestCase):
-    def wait(self, times):
-        looks = iter(times)
-        old, wait_ready.read_time = wait_ready.read_time, lambda *_: next(looks, None)
-        try:
-            return wait_ready.main("axe", "u", longest=0.3, pause=0.01)
-        finally:
-            wait_ready.read_time = old
+    """The phone's life as a list per start: "" = still starting, None = no answer, a number = seconds one look took."""
+    def wait(self, *starts):
+        self.asked_early, self.restarts, now = False, 0, [list(starts[0])]
 
-    def test_needs_two_quick_answers_in_a_row(self):
-        self.assertEqual(self.wait([None, 40, 3, None, 4, 2]), 0)
-        self.assertEqual(self.wait([3, 40] * 50), 1)
-        self.assertEqual(self.wait([]), 1)
+        def displays(*_):
+            if now[0] and now[0][0] == "":
+                now[0].pop(0)
+                return False
+            return bool(now[0])
+
+        def read_time(*_):
+            self.asked_early |= not now[0] or now[0][0] == ""
+            return now[0].pop(0)
+
+        def restart(_):
+            self.restarts += 1
+            now[0] = list(starts[self.restarts]) if self.restarts < len(starts) else []
+        with mock.patch.multiple(wait_ready, displays=displays, read_time=read_time, restart=restart):
+            code = wait_ready.main("axe", "u", longest=0.2, pause=0.001)
+        self.assertFalse(self.asked_early, "asked for the screen before the displays could be read")
+        return code, self.restarts
+
+    def test_waits_for_the_displays_then_for_two_quick_looks_in_a_row(self):
+        self.assertEqual(self.wait(["", "", None, 40, 3, None, 4, 2]), (0, 0))
+
+    def test_restarts_a_phone_that_never_gets_ready(self):
+        self.assertEqual(self.wait([""] * 9, ["", 3, 3]), (0, 1))
+        self.assertEqual(self.wait([3, 40], [], [None]), (1, 2))
 
 
 class AppLog(unittest.TestCase):
@@ -90,6 +107,20 @@ class AppLog(unittest.TestCase):
 
 
 class TapCheck(unittest.TestCase):
+    def test_one_slow_answer_does_not_end_the_check(self):
+        row = [{"AXLabel": "General", "frame": {"x": 0, "y": 0, "width": 10, "height": 10}}]
+        looks = iter([subprocess.TimeoutExpired("axe", 1), json.dumps(row), json.dumps([{"AXLabel": "About"}])])
+
+        def run(a, **_):
+            if "describe-ui" not in a:
+                return subprocess.CompletedProcess(a, 0, "", "")
+            r = next(looks)
+            if isinstance(r, Exception):
+                raise r
+            return subprocess.CompletedProcess(a, 0, r, "")
+        with mock.patch.object(tap_check.subprocess, "run", run), mock.patch.object(tap_check.time, "sleep"):
+            self.assertEqual(tap_check.main("axe", "u"), 0)
+
     def test_finds_the_row_on_a_french_german_or_arabic_phone(self):
         frame = {"x": 0, "y": 0, "width": 10, "height": 10}
         for row in ({"AXLabel": "Général"}, {"AXLabel": "Allgemein"}, {"AXLabel": "عام"}, {"AXLabel": "?", "AXUniqueId": "com.apple.settings.general"}):
