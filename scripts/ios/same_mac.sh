@@ -26,6 +26,10 @@ for i in $(seq 0 $((N - 1))); do
   UDID=$(grep '^UDID=' "$RUNNER_TEMP/sim.env" | cut -d= -f2-); DEVICE=$(grep '^DEVICE=' "$RUNNER_TEMP/sim.env" | cut -d= -f2-)
   export UDID DEVICE
   echo "$PERSONA: $DEVICE ready after $(( $(date +%s) - START )) s"
+  if ! python3 scripts/ios/wait_ready.py "$RUNNER_TEMP/axe-${AXE:-2.2.0}/axe" "$UDID"; then
+    echo "::error::$PERSONA was not started: the Simulator is never ready to be used"
+    xcrun simctl shutdown "$UDID" 2>/dev/null; xcrun simctl delete "$UDID" 2>/dev/null; continue
+  fi
   if [ -z "$AXE" ]; then   # once per run, before any model credit is spent
     for v in 2.2.0 2.3.0; do
       if python3 scripts/ios/tap_check.py "$RUNNER_TEMP/axe-$v/axe" "$UDID"; then AXE=$v; break; fi
@@ -36,10 +40,6 @@ for i in $(seq 0 $((N - 1))); do
       xcrun simctl shutdown "$UDID" 2>/dev/null; xcrun simctl delete "$UDID" 2>/dev/null; continue
     fi
     echo "Using AXe $AXE"; export PATH="$RUNNER_TEMP/axe-$AXE:$PATH"
-  fi
-  if ! python3 scripts/ios/wait_ready.py "$RUNNER_TEMP/axe-$AXE/axe" "$UDID"; then
-    echo "::error::$PERSONA was not started: the Simulator is too slow to be used"
-    xcrun simctl shutdown "$UDID" 2>/dev/null; xcrun simctl delete "$UDID" 2>/dev/null; continue
   fi
   bash scripts/ios/run_agent.sh || echo "::warning::$PERSONA: the tester stopped early"
   mkdir -p "results/$PERSONA/crash"
