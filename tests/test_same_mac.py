@@ -134,7 +134,7 @@ class TapCheck(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("openssl") and shutil.which("git"), "needs openssl and git")
 class WholeLoop(unittest.TestCase):
-    def run_loop(self, taps, too_slow=""):
+    def run_loop(self, taps, too_slow="", bug_report=""):
         t = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, t, True)
         work, tmp, bins = t / "work", t / "tmp", t / "bin"
@@ -143,6 +143,8 @@ class WholeLoop(unittest.TestCase):
         for f in ("scripts/ios/same_mac.sh", "scripts/encrypt_results.sh"):
             shutil.copy(ROOT / f, work / f)
         (work / "src/private.txt").write_text("source")
+        if bug_report:
+            (work / "bug_report.md").write_text(bug_report)
         exe(work / "scripts/ios/boot_sim.sh", '#!/bin/sh\nprintf "UDID=%s\\nDEVICE=%s, iOS 27.2\\n" "u-$PERSONA" "$MODEL_NAME" > "$RUNNER_TEMP/sim.env"\n')
         (work / "scripts/ios/wait_ready.py").write_text(f"import os, sys; sys.exit(os.environ['PERSONA'] == {too_slow!r})\n")
         (work / "scripts/ios/tap_check.py").write_text(f"import sys; sys.exit(0 if {taps!r} and {taps!r} in sys.argv[1] else 1)\n")
@@ -183,6 +185,12 @@ class WholeLoop(unittest.TestCase):
             self.assertEqual((who, device, lang, seen.split(), src), (name, f"{phone}, iOS 27.2", locale, [name], ""))
             self.assertIn("axe-2.3.0", path.split(":")[0])   # 2.2.0 failed the tap check here
 
+    def test_each_tester_gets_the_bug_report(self):
+        work, key, out = self.run_loop("2.2.0", bug_report="1. Undo")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        for name in ("clara", "jonas"):
+            self.assertEqual(self.report(work, key, name)[3].split(), ["bug_report.md", name])
+
     def test_a_phone_that_is_too_slow_costs_no_tester_and_stops_no_other(self):
         work, key, out = self.run_loop("2.2.0", too_slow="clara")
         self.assertNotEqual(out.returncode, 0)
@@ -196,6 +204,21 @@ class WholeLoop(unittest.TestCase):
         self.assertIn("clara was not started", out.stdout)
         self.assertIn("jonas was not started", out.stdout)   # each phone gets its chance
         self.assertEqual(list((work / "results.ios").iterdir()), [])
+
+
+class BugReport(unittest.TestCase):
+    def test_testers_on_the_building_mac_follow_the_reproduce_brief(self):
+        try:
+            import yaml
+        except ImportError:
+            self.skipTest("needs PyYAML")
+        jobs = yaml.safe_load((ROOT / ".github/workflows/agent-testers.yml").read_text(encoding="utf-8"))["jobs"]
+        steps = jobs["build-ios"]["steps"]
+        names = [s.get("name") for s in steps]
+        own = next(s for s in jobs["ios"]["steps"] if s.get("name") == "Agent")
+        self.assertEqual(steps[names.index("Testers on this Mac")]["env"]["BRIEF"], own["env"]["BRIEF"])
+        source = next(i for i, s in enumerate(steps) if (s.get("with") or {}).get("path") == "src")
+        self.assertLess(names.index("Bug report to reproduce"), source)
 
 
 class AskAgain(unittest.TestCase):

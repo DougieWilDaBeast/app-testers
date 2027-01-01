@@ -235,6 +235,13 @@ jobs:
         run: |
           [ -n "$R" ] || { echo "::error::No APP_REPO_<NAME> secret for this app in the testers environment"; exit 1; }
           [ -n "$T" ] || { echo "::error::SOURCE_REPO_TOKEN secret is missing"; exit 1; }
+      # For the testers on this Mac. Before the app's source arrives, so none of its code runs beside the token
+      - name: Bug report to reproduce
+        if: inputs.bug_report != '' && needs.plan.outputs.ios_build_mac != '[]'
+        env:
+          BUG_REPORT: ${{ inputs.bug_report }}
+          GH_TOKEN: ${{ secrets.SOURCE_REPO_TOKEN || github.token }}
+        run: bash scripts/bug_report.sh
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: inputs.app != 'demo'
         with:
@@ -308,7 +315,7 @@ jobs:
           LLM_BASE_URL: ${{ inputs.llm_base_url }}
           ROWS: ${{ needs.plan.outputs.ios_build_mac }}
           APP_ID: ${{ inputs.app_id }}
-          BRIEF: ${{ inputs.brief }}
+          BRIEF: ${{ inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md' && 'briefs/reproduce.md' || inputs.brief }}
           MODEL: ${{ inputs.model }}
           BLOCK_HOSTS: ${{ inputs.block_hosts }}
           RECORD_VIDEO: ${{ inputs.record_video }}
