@@ -20,6 +20,8 @@ for i in $(seq 0 $((N - 1))); do
   export THEME LOCALE GEO TEXT_SIZE INCREASE_CONTRAST REDUCE_MOTION COLOR_FILTER MODEL_NAME IOS_MAJOR
   # What the last tester left would mislead this one
   rm -rf results results.enc "$RUNNER_TEMP"/{screen_scale,width_points,same_screen.json,warmup,sim.env}
+  # The report to reproduce goes with each tester's results, as on a Mac of its own
+  if [ -f bug_report.md ]; then mkdir -p results && cp bug_report.md results/; fi
   START=$(date +%s); touch "$RUNNER_TEMP/started"
   echo "$PERSONA: starting the Simulator"
   if ! bash scripts/ios/boot_sim.sh; then echo "::warning::$PERSONA: the Simulator didn't start"; continue; fi
