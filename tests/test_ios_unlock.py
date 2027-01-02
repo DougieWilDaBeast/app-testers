@@ -15,6 +15,7 @@ import json, os, sys
 d = os.environ["T"]; lock = os.environ["LOCK"]; a = sys.argv[1:]
 with open(d + "/calls", "a") as f: f.write(" ".join(a) + "\\n")
 n = len(open(d + "/calls").readlines())
+if os.environ.get("REFUSE"): sys.stderr.write("Error: The input was refused. No input was sent.\\n"); sys.exit(1)
 if a[0] == "describe-ui":
     print(json.dumps([{{"AXValue": open(d + "/field").read()}}])); sys.exit(0)
 if n in json.loads(os.environ["LOCK_AT"]) and not os.path.exists(lock):
@@ -75,6 +76,13 @@ class Unlock(unittest.TestCase):
             self.assertIn("quarantined", r.stdout)
             self.assertTrue(self.lock.exists())
             self.assertEqual(len(self.calls), 1)
+
+    def test_a_refused_tap_says_to_try_again_and_is_not_repeated(self):
+        os.environ["REFUSE"] = "1"; self.addCleanup(os.environ.pop, "REFUSE")
+        r = self.tap()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("not a block", r.stdout)
+        self.assertEqual(len(self.calls), 1)
 
     def test_typing_starts_again_after_a_lock_at_any_step(self):
         for step in (1, 2, 3, 4):

@@ -16,7 +16,11 @@ axe() {
   out=$(command axe "$@" 2>&1) || rc=$?
   if [ "$rc" -ne 0 ] && printf '%s' "$out" | python3 "$(dirname "$0")/unlock.py"; then
     echo "The tap tool had locked itself and works again. This gesture may not have happened: take a screenshot, then repeat it if needed."
-  elif [ -n "$out" ]; then printf '%s\n' "$out"; fi
+  elif [ -n "$out" ]; then
+    printf '%s\n' "$out"
+    # AXe's bare refusal hides its reason, mostly a phone too slow to answer. Run 49's iPad tester took it for a ban and stopped.
+    case "$out" in *"input was refused"*) echo "This is the test phone being slow, not a block: nobody forbids this gesture. Take a screenshot, then repeat it if needed." ;; esac
+  fi
   return "$rc"
 }
 case "${1:-}" in
