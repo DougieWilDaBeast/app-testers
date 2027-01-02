@@ -10,6 +10,15 @@ size() {
 f=sorted(glob.glob('results/**/*.png',recursive=True),key=os.path.getmtime)
 print(Image.open(f[-1]).size[1] if f else 844)" 2>/dev/null || echo 844)
 }
+# AXe, and a phone it has locked is unlocked (see unlock.py). The gesture is not repeated.
+axe() {
+  local out rc=0
+  out=$(command axe "$@" 2>&1) || rc=$?
+  if [ "$rc" -ne 0 ] && printf '%s' "$out" | python3 "$(dirname "$0")/unlock.py"; then
+    echo "The tap tool had locked itself and works again. This gesture may not have happened: take a screenshot, then repeat it if needed."
+  elif [ -n "$out" ]; then printf '%s\n' "$out"; fi
+  return "$rc"
+}
 case "${1:-}" in
   tap) axe tap -x "$2" -y "$3" --udid "$UDID" ;;
   long-press) axe touch -x "$2" -y "$3" --down --up --delay 1 --udid "$UDID" ;;
